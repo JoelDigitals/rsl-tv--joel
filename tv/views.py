@@ -137,7 +137,7 @@ def program(request):
     current_day = next((d for d in days if d['date'].isoformat() == selected), days[0] if days else None)
 
     # Nur Sendungen verlinken, die es in der Mediathek gibt
-    available = {p['id'] for p in rsl_api.get_programs() if p['video_type'] != 'ai_news'}
+    available = {p['id'] for p in rsl_api.get_programs() if rsl_api.is_watchable(p)}
     if current_day:
         now = timezone.now()
         for sh in current_day['shows']:
@@ -203,30 +203,23 @@ def video_player(request, video_id):
 
 
 def werbung(request):
-    packages = [
-        {'id': 'starter',   'name': 'Starter',   'price': 49,  'plays': 50,   'duration': '30 Sek.', 'features': ['50 Einblendungen', 'Ganztägig', 'Basis-Reporting'], 'color': 'secondary'},
-        {'id': 'basic',     'name': 'Basic',      'price': 99,  'plays': 150,  'duration': '30 Sek.', 'features': ['150 Einblendungen', 'Zeitslot wählbar', 'E-Mail Reporting'], 'color': 'primary'},
-        {'id': 'standard',  'name': 'Standard',   'price': 199, 'plays': 400,  'duration': '60 Sek.', 'features': ['400 Einblendungen', 'Prime Time möglich', 'Reporting'], 'color': 'success', 'popular': True},
-        {'id': 'premium',   'name': 'Premium',    'price': 399, 'plays': 1000, 'duration': '60 Sek.', 'features': ['1000 Einblendungen', 'Alle Zeitslots', 'Vollständiges Reporting', 'Priorität'], 'color': 'warning'},
-        {'id': 'exclusive', 'name': 'Exklusiv',   'price': None,'plays': None, 'duration': 'Individuell', 'features': ['Individuelle Laufzeit', 'Exklusive Slots', 'Persönliche Beratung'], 'color': 'danger'},
-    ]
-    return render(request, 'tv/werbung.html', {'packages': packages, 'page': 'werbung'})
+    """Reine Info-Seite: gebucht wird nur noch über das Werbekonto."""
+    from rsl_tv import advertiser_api
+    from tv.models_werbung import WerbeEinstellungen
+    pricing = advertiser_api.pricing()
+    return render(request, 'tv/werbung.html', {
+        'page': 'werbung',
+        'pricing': pricing,
+        'cpm': pricing['cpm_eur'],
+        'min_price': pricing['min_price_eur'],
+        'primetime_pct': round((pricing['primetime_factor'] - 1) * 100),
+        'l_faktor': WerbeEinstellungen.get().l_preisfaktor,
+    })
 
 
 def werbung_buchen(request, package=None):
-    if request.method == 'POST':
-        form = AdBookingForm(request.POST)
-        if form.is_valid():
-            booking = form.save()
-            send_booking_confirmation(booking)
-            booking.booking_confirmation_sent = True
-            booking.save()
-            send_new_booking_admin(booking)
-            messages.success(request, f'Buchungsanfrage erfolgreich! Buchungs-Nr.: {booking.id}')
-            return redirect('werbung_success')
-    else:
-        form = AdBookingForm(initial={'package': package} if package else {})
-    return render(request, 'tv/werbung_buchen.html', {'form': form, 'package': package, 'page': 'werbung'})
+    """Altes Buchungsformular ohne Konto – Buchungen laufen nur noch über das Werbekonto."""
+    return redirect('werbekonto_neu')
 
 
 def werbung_success(request):

@@ -222,6 +222,12 @@ def program_player(request, program_id):
     program = rsl_api.get_program(program_id)
     if not program:
         raise Http404("Sendung nicht gefunden")
+    if rsl_api.is_ai_show(program):
+        # KI-Sendungen gibt es erst nach der Ausstrahlung – als komplette Aufzeichnung.
+        airing = rsl_api.latest_airing(program_id)
+        if not airing:
+            raise Http404("Diese Sendung ist erst nach der Ausstrahlung in der Mediathek verfügbar.")
+        return redirect('mediathek:library_player', item_id=airing['id'])
 
     if program['series_title']:
         series = rsl_api.get_api_series_by_slug(program['series_slug'])
@@ -335,7 +341,7 @@ def api_category(request, slug):
     if not cat:
         raise Http404("Rubrik nicht gefunden")
     programs = [p for p in rsl_api.get_programs()
-                if slugify(p['category']) == slug and p['video_type'] != 'ai_news']
+                if slugify(p['category']) == slug and rsl_api.is_watchable(p)]
     series = [s for s in rsl_api.get_api_series() if slugify(s['category']) == slug]
     series_slugs = {s['slug'] for s in series}
     context = _mediathek_context(
@@ -406,7 +412,7 @@ def schedule(request):
     days = [d for d in rsl_api.get_schedule_by_day() if d['date'] >= today]
     selected = request.GET.get('tag', '')
     current_day = next((d for d in days if d['date'].isoformat() == selected), days[0] if days else None)
-    available = {p['id'] for p in rsl_api.get_programs() if p['video_type'] != 'ai_news'}
+    available = {p['id'] for p in rsl_api.get_programs() if rsl_api.is_watchable(p)}
     if current_day:
         now = timezone.now()
         for sh in current_day['shows']:

@@ -1,122 +1,93 @@
 {% extends 'base.html' %}
-{% block title %}Werbung auf RSL schalten – Joel Digitals{% endblock %}
+{% load humanize %}
+{% block title %}Werbung auf RSL – Joel Digitals{% endblock %}
 
 {% block content %}
 <div class="page-header text-center">
     <div class="container">
         <h1>Werbung auf <span style="color:var(--rsl-red)">RSL</span></h1>
-        <p style="color:#FFFFFF;opacity:0.85;" class="mt-2 mb-0 fs-5">Erreichen Sie tausende Zuschauer täglich – werbefinanziertes TV neu gedacht</p>
+        <p style="color:#FFFFFF;opacity:0.85;" class="mt-2 mb-0 fs-5">Spots und L-Werbung im laufenden Programm – mit gemessener Reichweite statt Schätzwerten.</p>
         <div class="d-flex gap-2 justify-content-center flex-wrap mt-4">
             <a href="/werbung/konto/registrieren/" class="btn btn-rsl"><i class="bi bi-person-plus me-1"></i>Werbekonto anlegen</a>
-            <a href="/werbung/konto/" class="btn btn-outline-rsl"><i class="bi bi-person-badge me-1"></i>Meine Werbung</a>
+            <a href="/werbung/konto/" class="btn btn-outline-rsl"><i class="bi bi-box-arrow-in-right me-1"></i>Anmelden</a>
         </div>
-        <p class="small mt-2 mb-0" style="color:#FFFFFF;opacity:0.7;">Mit Werbekonto: eigene Spots hochladen, Buchungen verwalten, pausieren und Ausstrahlungen verfolgen.</p>
+        <p class="small mt-2 mb-0" style="color:#FFFFFF;opacity:0.7;">Gebucht wird ausschließlich über das Werbekonto.</p>
     </div>
 </div>
 
 <div class="container py-5">
 
-    <!-- WHY RSL -->
+    <!-- WERBEFORMEN -->
+    <h2 class="section-title text-center mb-2">Unsere <span>Werbeformen</span></h2>
+    <div class="section-divider mx-auto mb-5"></div>
+    <div class="row g-4 mb-5">
+        <div class="col-md-6">
+            <div class="rsl-card p-4 h-100">
+                <div style="font-size:2rem;margin-bottom:0.8rem;">📺</div>
+                <h5 class="fw-bold" style="color:#FFFFFF;">Werbespot</h5>
+                <p style="color:#FFFFFF;opacity:0.85;" class="small mb-2">Ihr Video läuft in den Werbepausen im Live-Programm und vor bzw. in Sendungen der Mediathek.</p>
+                <ul class="small mb-0" style="color:#FFFFFF;opacity:0.85;">
+                    <li>Eigenes Video hochladen (MP4, 16:9)</li>
+                    <li>Laufzeit, Ausstrahlungen pro Tag und Zielregion frei wählbar</li>
+                    <li>Optional zur Primetime</li>
+                </ul>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="rsl-card p-4 h-100">
+                <div style="font-size:2rem;margin-bottom:0.8rem;">📐</div>
+                <h5 class="fw-bold" style="color:#FFFFFF;">L-Werbung</h5>
+                <p style="color:#FFFFFF;opacity:0.85;" class="small mb-2">Das Programm wird verkleinert und läuft weiter, Ihre Werbung erscheint im L-förmigen Rahmen daneben und darunter.</p>
+                <ul class="small mb-0" style="color:#FFFFFF;opacity:0.85;">
+                    <li>Bild oder Grafik hochladen</li>
+                    <li>Zuschauer schalten nicht weg – die Sendung läuft weiter</li>
+                    <li>{% if l_faktor == 100 %}Zum gleichen Preis wie ein Spot{% else %}{{ l_faktor }} % des Spot-Preises{% endif %}</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <!-- PREISE -->
+    <h2 class="section-title text-center mb-2">So entsteht der <span>Preis</span></h2>
+    <div class="section-divider mx-auto mb-4"></div>
     <div class="row g-4 mb-5">
         <div class="col-md-4">
-            <div class="rsl-card p-4 h-100">
-                <div style="font-size:2rem;margin-bottom:0.8rem;">👁️</div>
-                <h5 class="fw-bold" style="color:#FFFFFF;">Große Reichweite</h5>
-                <p style="color:#FFFFFF;opacity:0.85;" class="small">RSL streamt 24/7 auf YouTube, Twitch und via IPTV direkt in Wohnzimmer.</p>
+            <div class="rsl-card p-4 h-100 text-center">
+                <div style="font-size:2.2rem;font-weight:900;color:var(--rsl-red);line-height:1;">{{ cpm|floatformat:"-2" }} €</div>
+                <div class="small mt-2" style="color:#FFFFFF;opacity:0.85;">pro 1.000 erreichte Zuschauerkontakte</div>
             </div>
         </div>
         <div class="col-md-4">
-            <div class="rsl-card p-4 h-100">
-                <div style="font-size:2rem;margin-bottom:0.8rem;">🎯</div>
-                <h5 class="fw-bold" style="color:#FFFFFF;">Gezielte Zeitslots</h5>
-                <p style="color:#FFFFFF;opacity:0.85;" class="small">Wählen Sie Morgen, Mittag, Abend oder Nacht – sprechen Sie genau Ihre Zielgruppe an.</p>
+            <div class="rsl-card p-4 h-100 text-center">
+                <div style="font-size:2.2rem;font-weight:900;color:var(--rsl-red);line-height:1;">ab {{ min_price|floatformat:0 }} €</div>
+                <div class="small mt-2" style="color:#FFFFFF;opacity:0.85;">Mindestpreis je Buchung (netto)</div>
             </div>
         </div>
         <div class="col-md-4">
-            <div class="rsl-card p-4 h-100">
-                <div style="font-size:2rem;margin-bottom:0.8rem;">⚡</div>
-                <h5 class="fw-bold" style="color:#FFFFFF;">Automatisch ausgestrahlt</h5>
-                <p style="color:#FFFFFF;opacity:0.85;" class="small">Buchen Sie online – Ihr Spot läuft automatisch im RSL-Programm ohne weiteren Aufwand.</p>
+            <div class="rsl-card p-4 h-100 text-center">
+                <div style="font-size:2.2rem;font-weight:900;color:var(--rsl-red);line-height:1;">+{{ primetime_pct }} %</div>
+                <div class="small mt-2" style="color:#FFFFFF;opacity:0.85;">Aufschlag für Primetime</div>
             </div>
         </div>
     </div>
-
-    <!-- PREISTABELLE -->
-    <h2 class="section-title text-center mb-2">Unsere <span>Pakete</span></h2>
-    <div class="section-divider mx-auto mb-5"></div>
-
-    <div class="row g-4 align-items-stretch">
-        {% for pkg in packages %}
-        <div class="col-md-{% if pkg.id == 'exclusive' %}12{% else %}6 col-lg-{% if forloop.last %}12{% else %}3{% endif %}{% endif %}">
-            <div class="rsl-card p-4 h-100 position-relative {% if pkg.popular %}border-danger{% endif %}"
-                 style="{% if pkg.popular %}border-color:var(--rsl-red) !important;border-width:2px !important;{% endif %}">
-
-                {% if pkg.popular %}
-                <div style="position:absolute;top:-12px;left:50%;transform:translateX(-50%);background:var(--rsl-red);color:white;font-size:0.7rem;font-weight:700;padding:3px 12px;border-radius:20px;letter-spacing:2px;text-transform:uppercase;">Beliebt</div>
-                {% endif %}
-
-                <h4 class="fw-bold mb-1" style="color:#FFFFFF;">{{ pkg.name }}</h4>
-
-                {% if pkg.price %}
-                <div style="font-size:2.5rem;font-weight:900;color:var(--rsl-red);line-height:1;">
-                    {{ pkg.price }}€
-                </div>
-                <small style="color:#FFFFFF;opacity:0.7;">einmalig</small>
-                {% else %}
-                <div style="font-size:2rem;font-weight:900;color:var(--rsl-red);line-height:1;">
-                    Auf Anfrage
-                </div>
-                {% endif %}
-
-                <hr style="border-color:var(--rsl-light-gray);margin:1rem 0;">
-
-                <ul class="list-unstyled mb-4">
-                    {% for feature in pkg.features %}
-                    <li class="mb-2" style="color:#FFFFFF;">
-                        <i class="bi bi-check-circle-fill me-2" style="color:var(--rsl-red);"></i>
-                        {{ feature }}
-                    </li>
-                    {% endfor %}
-                    <li style="color:#FFFFFF;opacity:0.75;">
-                        <i class="bi bi-clock me-2"></i>Spot: {{ pkg.duration }}
-                    </li>
-                </ul>
-
-                <a href="/werbung/buchen/{{ pkg.id }}/"
-                   class="btn {% if pkg.popular %}btn-rsl{% else %}btn-outline-rsl{% endif %} w-100">
-                    {% if pkg.price %}Jetzt buchen{% else %}Anfrage senden{% endif %}
-                </a>
-            </div>
-        </div>
-        {% endfor %}
-    </div>
+    <p class="text-center small mb-5" style="color:#FFFFFF;opacity:0.75;">
+        Im Werbekonto sehen Sie vor der Buchung, wie viele Zuschauer Sie voraussichtlich erreichen und was es kostet – berechnet aus den tatsächlich gemessenen Zuschauerzahlen im gewählten Gebiet.
+    </p>
 
     <!-- WIE ES FUNKTIONIERT -->
-    <div class="mt-6 py-5">
-        <h2 class="section-title text-center">So <span>einfach</span> geht's</h2>
+    <div class="py-4">
+        <h2 class="section-title text-center">So <span>läuft</span> die Buchung</h2>
         <div class="section-divider mx-auto mb-5"></div>
-
         <div class="row g-4">
+            {% for step in "1234" %}
             <div class="col-md-3 text-center">
-                <div style="width:60px;height:60px;background:var(--rsl-red);border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 1rem;font-size:1.5rem;font-weight:700;color:#FFFFFF;">1</div>
-                <h6 class="fw-bold" style="color:#FFFFFF;">Paket wählen</h6>
-                <p style="color:#FFFFFF;opacity:0.85;" class="small">Wählen Sie Ihr gewünschtes Werbepaket.</p>
+                <div style="width:60px;height:60px;background:var(--rsl-red);border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 1rem;font-size:1.5rem;font-weight:700;color:#FFFFFF;">{{ step }}</div>
+                {% if step == "1" %}<h6 class="fw-bold" style="color:#FFFFFF;">Werbekonto anlegen</h6><p style="color:#FFFFFF;opacity:0.85;" class="small">Kostenlos registrieren und E-Mail bestätigen.</p>
+                {% elif step == "2" %}<h6 class="fw-bold" style="color:#FFFFFF;">Werbung hochladen</h6><p style="color:#FFFFFF;opacity:0.85;" class="small">Spot oder L-Werbung anlegen, Zeitraum und Region wählen.</p>
+                {% elif step == "3" %}<h6 class="fw-bold" style="color:#FFFFFF;">Angebot prüfen</h6><p style="color:#FFFFFF;opacity:0.85;" class="small">Reichweite und Preis sehen, buchen – Zahlung bequem auf Rechnung.</p>
+                {% else %}<h6 class="fw-bold" style="color:#FFFFFF;">Live auf RSL</h6><p style="color:#FFFFFF;opacity:0.85;" class="small">Nach unserer Freigabe läuft Ihre Werbung automatisch.</p>{% endif %}
             </div>
-            <div class="col-md-3 text-center">
-                <div style="width:60px;height:60px;background:var(--rsl-red);border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 1rem;font-size:1.5rem;font-weight:700;color:#FFFFFF;">2</div>
-                <h6 class="fw-bold" style="color:#FFFFFF;">Formular ausfüllen</h6>
-                <p style="color:#FFFFFF;opacity:0.85;" class="small">Geben Sie Ihre Daten und den Link zu Ihrem Werbevideo an.</p>
-            </div>
-            <div class="col-md-3 text-center">
-                <div style="width:60px;height:60px;background:var(--rsl-red);border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 1rem;font-size:1.5rem;font-weight:700;color:#FFFFFF;">3</div>
-                <h6 class="fw-bold" style="color:#FFFFFF;">Genehmigung</h6>
-                <p style="color:#FFFFFF;opacity:0.85;" class="small">Wir prüfen Ihren Spot innerhalb von 24 Stunden.</p>
-            </div>
-            <div class="col-md-3 text-center">
-                <div style="width:60px;height:60px;background:var(--rsl-red);border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 1rem;font-size:1.5rem;font-weight:700;color:#FFFFFF;">4</div>
-                <h6 class="fw-bold" style="color:#FFFFFF;">Live auf RSL</h6>
-                <p style="color:#FFFFFF;opacity:0.85;" class="small">Ihr Spot läuft automatisch im RSL-Programm.</p>
-            </div>
+            {% endfor %}
         </div>
     </div>
 
@@ -126,38 +97,26 @@
         <div class="accordion" id="faqAccordion" style="--bs-accordion-bg:var(--rsl-gray);--bs-accordion-border-color:var(--rsl-light-gray);--bs-accordion-color:var(--rsl-text);">
             <div class="accordion-item border-bottom">
                 <h2 class="accordion-header">
-                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq1" style="background:var(--rsl-gray);color:#FFFFFF;">
-                        In welchem Format brauche ich mein Werbevideo?
-                    </button>
+                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq1" style="background:var(--rsl-gray);color:#FFFFFF;">Kann ich auch ohne Konto buchen?</button>
                 </h2>
                 <div id="faq1" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
-                    <div class="accordion-body" style="color:#FFFFFF;opacity:0.85;">
-                        Ihr Video sollte als öffentlicher oder ungelisteter Link bei YouTube, Google Drive oder Dropbox hochgeladen sein. Format: MP4, mindestens 720p, 16:9. Länge: 15–60 Sekunden.
-                    </div>
+                    <div class="accordion-body" style="color:#FFFFFF;opacity:0.85;">Nein. Buchungen, Rechnungen und Ausstrahlungen verwalten Sie ausschließlich im Werbekonto – so haben Sie jederzeit den Überblick.</div>
                 </div>
             </div>
             <div class="accordion-item border-bottom">
                 <h2 class="accordion-header">
-                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq2" style="background:var(--rsl-gray);color:#FFFFFF;">
-                        Wann geht meine Werbung auf Sendung?
-                    </button>
+                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq2" style="background:var(--rsl-gray);color:#FFFFFF;">Wie bezahle ich?</button>
                 </h2>
                 <div id="faq2" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
-                    <div class="accordion-body" style="color:#FFFFFF;opacity:0.85;">
-                        Nach der Buchung und Genehmigung (in der Regel innerhalb von 24 Stunden) wird Ihr Spot automatisch im gewählten Zeitraum und Slot ausgestrahlt.
-                    </div>
+                    <div class="accordion-body" style="color:#FFFFFF;opacity:0.85;">Auf Rechnung. Sie erhalten sie per E-Mail und finden sie jederzeit im Werbekonto.</div>
                 </div>
             </div>
             <div class="accordion-item">
                 <h2 class="accordion-header">
-                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq3" style="background:var(--rsl-gray);color:#FFFFFF;">
-                        Kann ich meinen Spot jederzeit stoppen?
-                    </button>
+                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq3" style="background:var(--rsl-gray);color:#FFFFFF;">Kann ich meine Werbung stoppen?</button>
                 </h2>
                 <div id="faq3" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
-                    <div class="accordion-body" style="color:#FFFFFF;opacity:0.85;">
-                        Ja, kontaktieren Sie uns einfach per E-Mail oder über das Kontaktformular. Wir deaktivieren Ihren Spot innerhalb von 2 Stunden.
-                    </div>
+                    <div class="accordion-body" style="color:#FFFFFF;opacity:0.85;">Ja, im Werbekonto können Sie Buchungen pausieren oder zurückziehen.</div>
                 </div>
             </div>
         </div>
@@ -166,14 +125,10 @@
     <!-- CTA -->
     <div class="text-center mt-5 p-5 rsl-card">
         <h3 class="fw-bold mb-2" style="color:#FFFFFF;">Bereit, auf RSL zu werben?</h3>
-        <p style="color:#FFFFFF;opacity:0.85;" class="mb-4">Fragen? Wir beraten Sie gerne persönlich.</p>
+        <p style="color:#FFFFFF;opacity:0.85;" class="mb-4">Legen Sie Ihr Werbekonto an – Fragen beantworten wir gerne persönlich.</p>
         <div class="d-flex gap-3 justify-content-center flex-wrap">
-            <a href="/werbung/buchen/" class="btn btn-rsl btn-lg">
-                <i class="bi bi-megaphone me-2"></i>Jetzt buchen
-            </a>
-            <a href="/kontakt/" class="btn btn-outline-rsl btn-lg">
-                <i class="bi bi-envelope me-2"></i>Kontakt aufnehmen
-            </a>
+            <a href="/werbung/konto/registrieren/" class="btn btn-rsl btn-lg"><i class="bi bi-person-plus me-2"></i>Werbekonto anlegen</a>
+            <a href="/kontakt/" class="btn btn-outline-rsl btn-lg"><i class="bi bi-envelope me-2"></i>Kontakt aufnehmen</a>
         </div>
     </div>
 </div>

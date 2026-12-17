@@ -159,7 +159,9 @@ def as_item(obj, programs=None):
 
 
 def sendungen():
-    return ArchivedBroadcast.objects.filter(kind=ArchivedBroadcast.KIND_SENDUNG, is_active=True)
+    # Nur bereits begonnene Ausstrahlungen (get_library liefert ohnehin nur beendete)
+    return ArchivedBroadcast.objects.filter(kind=ArchivedBroadcast.KIND_SENDUNG, is_active=True,
+                                            aired_at__lte=timezone.now())
 
 
 def live_streams():

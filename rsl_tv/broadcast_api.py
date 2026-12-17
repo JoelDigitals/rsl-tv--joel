@@ -14,7 +14,7 @@ import re
 import threading
 import time
 from collections import OrderedDict
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import requests
 from django.core.cache import cache
@@ -266,15 +266,31 @@ def get_programs():
     return [p for p in (_normalize_program(x) for x in _list("programs")) if p]
 
 
+def is_ai_show(p):
+    """KI-Sendungen (Nachrichten, Quiz, Jahresrückblick) gibt es nicht als Einzelvideo,
+    sondern erst nach der Ausstrahlung als Aufzeichnung (Nachrichten bzw. „Sendung verpasst?“)."""
+    return (p.get("video_type") or "").startswith("ai_")
+
+
+def is_watchable(p):
+    """Programm darf in der Mediathek als Einzelsendung verlinkt werden."""
+    return bool(p) and not is_ai_show(p)
+
+
 def get_program(program_id):
     return next((p for p in get_programs() if p["id"] == program_id), None)
+
+
+def latest_airing(program_id):
+    """Neueste bereits ausgestrahlte Aufzeichnung eines Programms (oder None)."""
+    return next((i for i in get_library() if (i["program"] or {}).get("id") == program_id), None)
 
 
 def get_api_series():
     """Gruppiert Programme mit series_title zu Serien (sortiert nach Folge)."""
     groups = OrderedDict()
     for p in get_programs():
-        if not p["series_title"]:
+        if not p["series_title"] or is_ai_show(p):
             continue
         g = groups.setdefault(p["series_slug"], {
             "slug": p["series_slug"],
@@ -304,13 +320,13 @@ def get_api_series_by_slug(slug):
 
 def get_single_programs():
     """Programme ohne Serie (z. B. Musik, Story Times) – ohne KI-Nachrichten."""
-    return [p for p in get_programs() if not p["series_title"] and p["video_type"] != "ai_news"]
+    return [p for p in get_programs() if not p["series_title"] and is_watchable(p)]
 
 
 def get_categories():
     cats = OrderedDict()
     for p in get_programs():
-        if p["category"] and p["video_type"] != "ai_news":
+        if p["category"] and is_watchable(p):
             cats[slugify(p["category"])] = p["category"]
     return [{"slug": k, "name": v} for k, v in sorted(cats.items(), key=lambda x: x[1].lower())]
 
@@ -318,7 +334,11 @@ def get_categories():
 def get_library():
     """Ausgestrahlte Sendungen zum Nachschauen (neueste zuerst)."""
     items = []
+    now = timezone.now()
     for x in _list("library"):
+        end = parse_dt(x.get("end_time"))
+        if end and end > now:
+            continue  # erst nach der Ausstrahlung in der Mediathek
         prog = _normalize_program(x.get("programs")) or {}
         title = x.get("display_title_override") or prog.get("title") or "Sendung"
         items.append({
@@ -340,16 +360,59 @@ def get_library_item(item_id):
     return next((i for i in get_library() if i["id"] == item_id), None)
 
 
-def get_news():
-    """Nachrichten-Ausgaben der letzten 14 Tage."""
+def _news_slots():
+    """Sendeplätze je Programm aus dem Programmplan: {program_id: [(start, end), …]}."""
+    slots = {}
+    for x in _list("schedule"):
+        start, end = parse_dt(x.get("start_time")), parse_dt(x.get("end_time"))
+        if x.get("program_id") and start and end:
+            slots.setdefault(x["program_id"], []).append((start, end))
+    for v in slots.values():
+        v.sort()
+    return slots
+
+
+def news_available_at(program_id, created, slots=None):
+    """Ende der Ausstrahlung, für die eine Ausgabe erstellt wurde (z. B. 12:10 bzw. 20:15 Uhr).
+
+    Der Programmplan enthält nur kommende Sendeplätze; für ältere Ausgaben wird die
+    Uhrzeit des Sendeplatzes auf den Erstellungstag übertragen. Ohne Sendeplatz: sofort.
+    """
+    if not created:
+        return None
+    own = (slots if slots is not None else _news_slots()).get(program_id) or []
+    upcoming = next((end for start, end in own if end > created), None)
+    if upcoming and upcoming - created < timedelta(days=1):
+        return upcoming
+    if not own:
+        return created
+    tz = timezone.get_current_timezone()
+    _, slot_end = own[0]
+    local_end = timezone.localtime(slot_end, tz)
+    local_created = timezone.localtime(created, tz)
+    candidate = local_created.replace(hour=local_end.hour, minute=local_end.minute, second=0, microsecond=0)
+    if candidate < local_created:
+        candidate += timedelta(days=1)
+    return candidate
+
+
+def get_news(include_pending=False):
+    """Nachrichten-Ausgaben der letzten 14 Tage – erst nach ihrer Ausstrahlung."""
     items = []
+    now = timezone.now()
+    slots = _news_slots()
     for x in _list("news"):
         prog = x.get("programs") or {}
+        created = parse_dt(x.get("created_at"))
+        available_at = news_available_at(x.get("program_id"), created, slots)
+        if not include_pending and available_at and available_at > now:
+            continue
         items.append({
             "id": x.get("id"),
             "title": prog.get("title") or "RSL Nachrichten",
             "thumbnail": prog.get("thumbnail_url") or "",
-            "created_at": parse_dt(x.get("created_at")),
+            "created_at": created,
+            "available_at": available_at,
             "duration_display": _fmt_duration(x.get("audio_duration_seconds")),
             "embed_url": fix_embed(x.get("embed_url")),
         })
@@ -360,11 +423,14 @@ def get_news():
 def get_edition(edition_id):
     if not is_uuid(edition_id):
         return None
+    pending = next((n for n in get_news(include_pending=True) if n["id"] == edition_id), None)
+    if pending and pending["available_at"] and pending["available_at"] > timezone.now():
+        return None  # noch nicht ausgestrahlt
     data = _cached(f"rslapi:edition:{edition_id}", CACHE_TTL["edition"],
                    lambda: _fetch("edition", id=edition_id), {})
     if not data:
         return None
-    meta = next((n for n in get_news() if n["id"] == edition_id), {})
+    meta = pending or {}
     stories = []
     for it in data.get("items") or []:
         text = (it.get("text") or "").strip()
@@ -511,7 +577,7 @@ def search(query):
     q = (query or "").lower().strip()
     if not q:
         return [], []
-    programs = [p for p in get_programs() if p["video_type"] != "ai_news" and (
+    programs = [p for p in get_programs() if is_watchable(p) and (
         q in p["title"].lower() or q in p["description"].lower()
         or q in p["series_title"].lower() or q in p["category"].lower())]
     series = [s for s in get_api_series() if q in s["title"].lower()]
