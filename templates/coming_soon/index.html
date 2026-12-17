@@ -1,0 +1,89 @@
+{% load static %}<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>RSL TV – bald hier</title>
+    <meta name="description" content="RSL TV startet am {{ launch|date:'d.m.Y' }} auf rsl-tv.de.">
+    <link rel="icon" href="{% static 'tv/img/logo-nobg.png' %}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root { --bg:#0a1220; --bg-deep:#060c17; --surface:#111c2e; --line:#2a3c57; --text:#f3f6fb; --text-3:#9eb0c6; --brand:#0a6eb4; --accent:#4cc3ff; --live:#e5333f; }
+        * { box-sizing: border-box; }
+        html, body { margin: 0; min-height: 100%; }
+        body {
+            min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 2rem 1.25rem;
+            background: radial-gradient(ellipse at 50% 0%, #12305a 0%, var(--bg) 55%, var(--bg-deep) 100%);
+            color: var(--text); font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; text-align: center;
+        }
+        main { max-width: 760px; width: 100%; }
+        .logo { width: 112px; height: auto; margin-bottom: 1.5rem; }
+        .kicker { display: inline-flex; align-items: center; gap: .5rem; font-size: .8rem; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--accent); }
+        .kicker::before { content: ""; width: .55rem; height: .55rem; border-radius: 50%; background: var(--live); box-shadow: 0 0 0 0 rgba(229,51,63,.6); animation: pulse 1.8s infinite; }
+        @keyframes pulse { 70% { box-shadow: 0 0 0 .6rem rgba(229,51,63,0); } 100% { box-shadow: 0 0 0 0 rgba(229,51,63,0); } }
+        h1 { font-family: 'Barlow Condensed', 'Inter', sans-serif; font-weight: 800; font-size: clamp(2.6rem, 8vw, 4.6rem); line-height: 1; margin: .8rem 0 .6rem; letter-spacing: .01em; }
+        .lead { color: var(--text-3); font-size: 1.1rem; margin: 0 auto 2.2rem; max-width: 34rem; line-height: 1.55; }
+        .countdown { display: grid; grid-template-columns: repeat(4, 1fr); gap: .8rem; margin: 0 auto 2rem; max-width: 560px; }
+        .unit { background: rgba(17,28,46,.85); border: 1px solid var(--line); border-radius: 12px; padding: 1.1rem .4rem .9rem; }
+        .num { font-family: 'Barlow Condensed', 'Inter', sans-serif; font-weight: 700; font-size: clamp(2.2rem, 7vw, 3.4rem); line-height: 1; font-variant-numeric: tabular-nums; }
+        .label { margin-top: .4rem; font-size: .75rem; letter-spacing: .1em; text-transform: uppercase; color: var(--text-3); }
+        .date { font-weight: 600; }
+        .date span { color: var(--accent); }
+        .live { display: none; }
+        .is-live .countdown { display: none; }
+        .is-live .live { display: block; }
+        a.btn { display: inline-block; margin-top: 1rem; padding: .8rem 1.4rem; border-radius: 999px; background: var(--brand); color: #fff; font-weight: 600; text-decoration: none; }
+        a.btn:hover { background: #0c80d0; }
+        @media (max-width: 420px) { .countdown { gap: .5rem; } .unit { padding: .9rem .2rem .7rem; } }
+    </style>
+</head>
+<body>
+<main id="cs" data-launch="{{ launch|date:'c' }}">
+    <img class="logo" src="{% static 'tv/img/logo-nobg.png' %}" alt="RSL TV">
+    <div class="kicker">Coming soon</div>
+    <h1>RSL TV kommt nach Hause</h1>
+    <p class="lead">Unser Sender bekommt seine eigene Adresse. Ab dem Start findest du Live-Programm, Mediathek und Nachrichten direkt hier auf rsl-tv.de.</p>
+
+    <div class="countdown" role="timer" aria-live="off" aria-label="Zeit bis zum Start">
+        <div class="unit"><div class="num" data-u="d">–</div><div class="label">Tage</div></div>
+        <div class="unit"><div class="num" data-u="h">–</div><div class="label">Stunden</div></div>
+        <div class="unit"><div class="num" data-u="m">–</div><div class="label">Minuten</div></div>
+        <div class="unit"><div class="num" data-u="s">–</div><div class="label">Sekunden</div></div>
+    </div>
+
+    <p class="date">Start: <span>{{ launch|date:"l, j. F Y" }}</span></p>
+    <div class="live">
+        <p class="date">Es ist so weit!</p>
+        <a class="btn" href="/">Jetzt einschalten</a>
+    </div>
+</main>
+<script>
+(function () {
+    var root = document.getElementById('cs');
+    var target = new Date(root.dataset.launch).getTime();
+    var cells = {};
+    root.querySelectorAll('[data-u]').forEach(function (el) { cells[el.dataset.u] = el; });
+    var reloaded = false;
+    function pad(n) { return n < 10 ? '0' + n : String(n); }
+    function tick() {
+        var left = Math.max(0, Math.floor((target - Date.now()) / 1000));
+        cells.d.textContent = Math.floor(left / 86400);
+        cells.h.textContent = pad(Math.floor(left / 3600) % 24);
+        cells.m.textContent = pad(Math.floor(left / 60) % 60);
+        cells.s.textContent = pad(left % 60);
+        if (left === 0) {
+            root.classList.add('is-live');
+            // Zum Start die richtige Website laden (Server schaltet zur selben Zeit um).
+            var tries = Number(sessionStorage.getItem('rslLaunchReloads') || 0);
+            if (!reloaded && tries < 5) { reloaded = true; sessionStorage.setItem('rslLaunchReloads', tries + 1); setTimeout(function () { location.reload(); }, 3000 + tries * 5000); }
+            return;
+        }
+        setTimeout(tick, 1000 - (Date.now() % 1000));
+    }
+    tick();
+})();
+</script>
+</body>
+</html>

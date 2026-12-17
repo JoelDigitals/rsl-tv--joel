@@ -18,6 +18,7 @@ DEBUG = True
 ALLOWED_HOSTS = [
     'localhost', '127.0.0.1', '.render.com', '.onrender.com', 'rsl-tv.onrender.com',
     'tv.85-215-240-180.sslip.io',
+    'rsl-tv.de', 'www.rsl-tv.de',
     os.environ.get('RENDER_EXTERNAL_HOSTNAME', ''),
 ]
 
@@ -26,7 +27,7 @@ SITE_URL = os.environ.get('SITE_URL', 'https://tv.85-215-240-180.sslip.io')
 
 # Für HTTPS hinter Reverse-Proxy (sslip.io Domain auf eigenem Server)
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
-CSRF_TRUSTED_ORIGINS = [SITE_URL]
+CSRF_TRUSTED_ORIGINS = [SITE_URL, 'https://rsl-tv.de', 'https://www.rsl-tv.de']
 
 INSTALLED_APPS = [
     'django.contrib.admin',
@@ -48,6 +49,7 @@ MIDDLEWARE = [
     'corsheaders.middleware.CorsMiddleware',
     'django.middleware.security.SecurityMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
+    'rsl_tv.coming_soon.ComingSoonMiddleware',  # rsl-tv.de: Countdown bis zum Start
     'rsl_tv.page_cache.PageCacheMiddleware',  # fertiges HTML + minütliche Aktualisierung
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
