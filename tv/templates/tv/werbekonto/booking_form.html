@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% block title %}Neue Buchung – Werbekonto – RSL{% endblock %}
 {% block content %}
-{% include 'tv/werbekonto/_header.html' with heading="Neue " heading_red="Buchung" subline="Preis und Reichweite berechnet das Studio verbindlich bei der Prüfung" %}
+{% include 'tv/werbekonto/_header.html' with heading="Neue " heading_red="Buchung" subline="Werbespot buchen – mit Reichweite und Preis vorab, Zahlung auf Rechnung" %}
 <div class="container py-4"><div class="row justify-content-center"><div class="col-lg-9">
   <form method="post" enctype="multipart/form-data" class="rsl-card p-4 p-lg-5">
     {% csrf_token %}
@@ -43,8 +43,10 @@
         <input class="form-check-input me-1" type="checkbox" name="target_regions" value="{{ code }}" {% if code in targets %}checked{% endif %}>{{ label }}</label>
       {% endfor %}
     </div>
-    <div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="is_premium" id="is_premium" value="1">
+    <div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="is_premium" id="is_premium" value="1"{% if request.POST.is_premium %} checked{% endif %}>
       <label class="form-check-label small" for="is_premium"><strong>Premium-Platzierung</strong> (nur bundesweit) – bevorzugt im Twitch- und YouTube-Livestream</label></div>
+
+    {% include 'tv/werbekonto/_offer.html' with typ='spot' %}
 
     <h2 class="h5 mt-4 mb-3">4. Kontakt</h2>
     <div class="row g-3 mb-3">
@@ -57,10 +59,12 @@
       <div class="col-md-6"><label class="form-label fw-bold" for="contact_phone">Telefon</label>
         <input id="contact_phone" name="contact_phone" class="form-control" maxlength="40" value="{{ form.contact_phone }}"></div>
     </div>
+    <h2 class="h5 mt-4 mb-3">5. Zahlung &amp; Rechnungsadresse</h2>
+    {% include 'tv/werbekonto/_billing.html' %}
     <div class="form-check mb-4"><input class="form-check-input" type="checkbox" name="consent" id="consent" value="1" required>
       <label class="form-check-label small text-muted" for="consent">Ich bin einverstanden, dass RSL TV meine Angaben zur Bearbeitung dieser Buchung speichert und mich dazu kontaktiert. *</label></div>
     <div class="d-flex gap-2">
-      <button type="submit" class="btn btn-rsl">Buchung einreichen</button>
+      <button type="submit" class="btn btn-rsl">Zahlungspflichtig buchen</button>
       <a href="{% url 'werbekonto' %}" class="btn btn-outline-rsl">Abbrechen</a>
     </div>
   </form>

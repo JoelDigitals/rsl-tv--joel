@@ -1,0 +1,74 @@
+{% extends 'tv/werbemanager/_layout.html' %}
+{% block wm_title %}Rechnungen{% endblock %}
+
+{% block wm_content %}
+<div class="stat-tiles mb-4">
+    <div class="stat-tile"><div class="label">Offen (brutto)</div><div class="value">{{ totals.offen|floatformat:2 }} €</div></div>
+    <div class="stat-tile"><div class="label">Davon überfällig</div><div class="value" style="{% if totals.ueberfaellig %}color:#fecaca{% endif %}">{{ totals.ueberfaellig|floatformat:2 }} €</div></div>
+    <div class="stat-tile"><div class="label">Bezahlt (brutto)</div><div class="value">{{ totals.bezahlt|floatformat:2 }} €</div></div>
+</div>
+
+<form method="get" class="d-flex gap-2 align-items-end flex-wrap mb-3">
+    <div>
+        <label class="form-label mb-1" for="f-status">Status</label>
+        <select id="f-status" name="status" class="form-select" onchange="this.form.submit()">
+            <option value="">Alle</option>
+            {% for code, label in statuses %}<option value="{{ code }}"{% if status == code %} selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+    </div>
+    <div>
+        <label class="form-label mb-1" for="f-q">Suche</label>
+        <input id="f-q" name="q" class="form-control" value="{{ q }}" placeholder="Nummer, Firma, E-Mail …">
+    </div>
+    <button class="btn btn-ghost" type="submit"><i class="bi bi-search"></i>Suchen</button>
+</form>
+
+<div class="panel">
+    {% if invoices %}
+    <div class="wm-scroll">
+    <table class="wm-table">
+        <thead><tr><th>Nummer</th><th>Datum</th><th>Kunde</th><th>Leistung</th><th>Brutto</th><th>Fällig</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+        {% for r in invoices %}
+        <tr>
+            <td style="white-space:nowrap"><a href="{% url 'werbemanager_rechnung' r.nummer %}" style="color:var(--text);font-weight:700">{{ r.nummer }}</a></td>
+            <td class="muted">{{ r.rechnungsdatum|date:"d.m.Y" }}</td>
+            <td>{{ r.firma }}<div class="muted">{{ r.email }}</div></td>
+            <td>{{ r.leistung }}<div class="muted">{{ r.get_buchung_typ_display }}</div></td>
+            <td class="num" style="white-space:nowrap">{{ r.brutto|floatformat:2 }} €</td>
+            <td class="muted">{{ r.faellig_am|date:"d.m.Y" }}</td>
+            <td>
+                {% if r.status == 'bezahlt' %}<span class="wm-badge on">Bezahlt{% if r.bezahlt_am %} {{ r.bezahlt_am|date:"d.m." }}{% endif %}</span>
+                {% elif r.status == 'storniert' %}<span class="wm-badge">Storniert</span>
+                {% elif r.ueberfaellig %}<span class="wm-badge off">Überfällig</span>
+                {% else %}<span class="wm-badge premium">Offen</span>{% endif %}
+                {% if not r.mail_gesendet %}<div class="muted">Mail nicht verschickt</div>{% endif %}
+            </td>
+            <td style="white-space:nowrap">
+                <a href="{% url 'werbemanager_rechnung' r.nummer %}" class="btn btn-ghost btn-sm" aria-label="Rechnung ansehen"><i class="bi bi-printer"></i></a>
+                {% if r.status == 'offen' %}
+                <form method="post" action="{% url 'werbemanager_rechnung_status' r.nummer %}" class="d-inline">{% csrf_token %}
+                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                    <button class="btn btn-ghost btn-sm" name="status" value="bezahlt" aria-label="Als bezahlt markieren" title="Als bezahlt markieren"><i class="bi bi-cash-coin"></i></button>
+                    <button class="btn btn-ghost btn-sm" name="status" value="storniert" aria-label="Stornieren" title="Stornieren" onclick="return confirm('Rechnung {{ r.nummer }} stornieren?')"><i class="bi bi-x-circle"></i></button>
+                </form>
+                <form method="post" action="{% url 'werbemanager_rechnung_senden' r.nummer %}" class="d-inline">{% csrf_token %}
+                    <button class="btn btn-ghost btn-sm" aria-label="Per E-Mail senden" title="Per E-Mail senden"><i class="bi bi-envelope"></i></button>
+                </form>
+                {% elif r.status == 'bezahlt' %}
+                <form method="post" action="{% url 'werbemanager_rechnung_status' r.nummer %}" class="d-inline">{% csrf_token %}
+                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                    <button class="btn btn-ghost btn-sm" name="status" value="offen" title="Wieder auf offen setzen" aria-label="Wieder auf offen setzen"><i class="bi bi-arrow-counterclockwise"></i></button>
+                </form>
+                {% endif %}
+            </td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+    {% else %}
+    <div class="panel-body"><p class="mb-0">Noch keine Rechnungen.</p></div>
+    {% endif %}
+</div>
+{% endblock %}

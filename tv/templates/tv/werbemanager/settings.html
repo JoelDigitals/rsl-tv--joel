@@ -1,0 +1,64 @@
+{% extends 'tv/werbemanager/_layout.html' %}
+{% block wm_title %}Einstellungen{% endblock %}
+
+{% block wm_content %}
+<form method="post" class="wm-form" style="max-width:860px">
+    {% csrf_token %}
+    <div class="panel">
+        <div class="panel-head"><h2><i class="bi bi-layout-sidebar me-2" style="color:var(--accent)"></i>Preis der L-Werbung</h2></div>
+        <div class="panel-body wm-form">
+            <p class="mb-0" style="color:var(--text-3)">L-Werbung wird wie ein Spot über die gemessene Reichweite und die Einblendungen berechnet – mit der Preisliste des Studios (TKP {{ pricing.cpm_eur|floatformat:2 }} €, {{ pricing.fee_per_play_eur|floatformat:2 }} € je Einblendung, Mindestpreis {{ pricing.min_price_eur|floatformat:2 }} €). Die Preisliste selbst ändern Sie im AD Manager des Studios.</p>
+            <div class="row2">
+                <div>
+                    <label class="form-label" for="l_preisfaktor">Preis in % eines gleich langen Spots</label>
+                    <input id="l_preisfaktor" name="l_preisfaktor" type="number" min="1" max="1000" class="form-control" value="{{ cfg.l_preisfaktor }}">
+                </div>
+                <div>
+                    <label class="form-label" for="l_dauer_sekunden">Dauer einer Einblendung (Sek.)</label>
+                    <input id="l_dauer_sekunden" name="l_dauer_sekunden" type="number" min="10" max="60" class="form-control" value="{{ cfg.l_dauer_sekunden }}">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="panel">
+        <div class="panel-head"><h2><i class="bi bi-receipt me-2" style="color:var(--accent)"></i>Rechnungen</h2></div>
+        <div class="panel-body wm-form">
+            <div class="row2">
+                <div>
+                    <label class="form-label" for="rechnung_praefix">Präfix der Rechnungsnummer</label>
+                    <input id="rechnung_praefix" name="rechnung_praefix" class="form-control" maxlength="20" value="{{ cfg.rechnung_praefix }}" required>
+                    <div class="help">Nächste Nummer: <strong>{{ next_number }}</strong> – fortlaufend, beginnt jedes Jahr bei 00001.</div>
+                </div>
+                <div>
+                    <label class="form-label" for="zahlungsziel_tage">Zahlungsziel (Tage)</label>
+                    <input id="zahlungsziel_tage" name="zahlungsziel_tage" type="number" min="0" max="120" class="form-control" value="{{ cfg.zahlungsziel_tage }}">
+                </div>
+                <div>
+                    <label class="form-label" for="ust_satz">Umsatzsteuer (%)</label>
+                    <input id="ust_satz" name="ust_satz" inputmode="decimal" class="form-control" value="{{ cfg.ust_satz }}">
+                </div>
+            </div>
+            <label class="check"><input type="checkbox" name="kleinunternehmer" value="1"{% if cfg.kleinunternehmer %} checked{% endif %}>Kleinunternehmer nach § 19 UStG (keine Umsatzsteuer ausweisen)</label>
+            <div>
+                <label class="form-label" for="absender">Absender (Name und Anschrift)</label>
+                <textarea id="absender" name="absender" class="form-control" rows="3">{{ cfg.absender }}</textarea>
+            </div>
+            <div class="row2">
+                <div><label class="form-label" for="kontoinhaber">Kontoinhaber</label><input id="kontoinhaber" name="kontoinhaber" class="form-control" value="{{ cfg.kontoinhaber }}"></div>
+                <div><label class="form-label" for="bank">Bank</label><input id="bank" name="bank" class="form-control" value="{{ cfg.bank }}"></div>
+            </div>
+            <div class="row2">
+                <div><label class="form-label" for="iban">IBAN</label><input id="iban" name="iban" class="form-control" value="{{ cfg.iban }}"></div>
+                <div><label class="form-label" for="bic">BIC</label><input id="bic" name="bic" class="form-control" value="{{ cfg.bic }}"></div>
+            </div>
+            <div class="row2">
+                <div><label class="form-label" for="steuernummer">Steuernummer</label><input id="steuernummer" name="steuernummer" class="form-control" value="{{ cfg.steuernummer }}"></div>
+                <div><label class="form-label" for="ust_id">USt-IdNr.</label><input id="ust_id" name="ust_id" class="form-control" value="{{ cfg.ust_id }}"></div>
+            </div>
+            {% if not cfg.iban %}<div class="alert alert-warning mb-0">Ohne IBAN stehen auf den Rechnungen keine Zahlungsdaten.</div>{% endif %}
+        </div>
+    </div>
+    <div><button class="btn btn-rsl" type="submit"><i class="bi bi-check-lg"></i>Speichern</button></div>
+</form>
+{% endblock %}

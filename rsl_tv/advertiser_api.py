@@ -32,7 +32,7 @@ REGION_CHOICES = [
 ]
 SLOTS = ["Ganztägig", "Tagsüber", "Vorabend", "Primetime 20:15"]
 BOOKING_COLUMNS = ("id,ad_title,status,created_at,start_date,end_date,desired_slot,plays_per_day,"
-                   "spot_duration_seconds,spot_video_url,spot_id,admin_note,target_labels,price_cents,is_premium")
+                   "spot_duration_seconds,spot_video_url,spot_id,admin_note,target_labels,price_cents,is_premium,estimated_daily_reach")
 
 
 class AdvertiserError(Exception):
@@ -287,3 +287,50 @@ def creative_errors(info, size):
     if info["duration"] and not (5 <= info["duration"] <= 120):
         errors.append(f"Länge {round(info['duration'])} s – erlaubt sind 5–120 Sekunden.")
     return errors
+
+
+# ── Reichweite & Preis (gleiche Rechnung wie im Studio: supabase/functions/_shared/ad-pricing.ts) ──
+DEFAULT_PRICING = {"cpm_eur": 25.0, "fee_per_play_eur": 1.5, "view_share": 0.15, "min_price_eur": 49.0,
+                   "premium_factor": 1.5, "primetime_factor": 1.4}
+
+
+def pricing():
+    """Preisliste des Studios (öffentlich lesbar), 10 Minuten gecacht; bei Fehlern die Standardwerte."""
+    from django.core.cache import cache
+    data = cache.get("studio:ad_pricing")
+    if data is None:
+        try:
+            rows = _call("GET", "/rest/v1/ad_pricing", params={"select": ",".join(DEFAULT_PRICING), "id": "eq.1"}) or []
+            data = {k: float(rows[0].get(k, v)) for k, v in DEFAULT_PRICING.items()} if rows else dict(DEFAULT_PRICING)
+            cache.set("studio:ad_pricing", data, 600)
+        except AdvertiserError:
+            return dict(DEFAULT_PRICING)
+    return data
+
+
+def daily_viewers(targets):
+    """Gemessene eindeutige Zuschauer pro Tag im Zielgebiet (Schnitt der letzten 30 Tage), 10 Minuten gecacht."""
+    from django.core.cache import cache
+    targets = sorted({t for t in targets or [] if t})
+    key = "studio:reach:" + (",".join(targets) or "ALL")
+    data = cache.get(key)
+    if data is None:
+        try:
+            data = _call("POST", "/rest/v1/rpc/estimate_ad_reach", json={"_targets": targets or None}) or {}
+            cache.set(key, data, 600)
+        except AdvertiserError:
+            data = {}
+    return data
+
+
+def quote(*, daily_viewers, plays_per_day, days, spot_seconds, primetime=False, premium=False, pricing_=None):
+    """Preis = (Kontakte/1000 × TKP + Ausstrahlungen × Grundpreis) × Längen-, Primetime- und Premium-Faktor, mind. Mindestpreis."""
+    p = pricing_ or pricing()
+    plays = max(0, round(plays_per_day or 0)) * max(0, round(days or 0))
+    contacts = round(max(0, daily_viewers or 0) * p["view_share"] * plays)
+    factor = max(0.5, (spot_seconds or 30) / 30)
+    factor *= p["primetime_factor"] if primetime else 1
+    factor *= p["premium_factor"] if premium else 1
+    raw = (contacts / 1000) * p["cpm_eur"] * factor + plays * p["fee_per_play_eur"] * factor
+    price = max(p["min_price_eur"], raw) if plays > 0 else 0
+    return {"plays": plays, "contacts": contacts, "price_eur": round(price, 2), "minimum_applied": plays > 0 and raw < p["min_price_eur"]}

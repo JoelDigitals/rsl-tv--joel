@@ -1,0 +1,79 @@
+{% extends 'base.html' %}
+{% block title %}L-Werbung buchen – Werbekonto – RSL{% endblock %}
+{% block content %}
+{% include 'tv/werbekonto/_header.html' with heading="L-Werbung " heading_red="buchen" subline="Das Programm wird verkleinert, Ihr Motiv erscheint links und optional unten" %}
+<div class="container py-4"><div class="row justify-content-center"><div class="col-lg-9">
+  <form method="post" enctype="multipart/form-data" class="rsl-card p-4 p-lg-5">
+    {% csrf_token %}
+    <h2 class="h5 mb-3">1. Motive</h2>
+    <div class="d-flex gap-3 align-items-start mb-3 flex-wrap">
+      <svg width="160" height="90" viewBox="0 0 160 90" role="img" aria-label="Aufbau der L-Werbung: Motiv links, Programm rechts oben, Motiv unten">
+        <rect width="160" height="90" rx="6" fill="#1f3049"/><rect x="2" y="2" width="38" height="86" rx="4" fill="#e5333f"/>
+        <rect x="44" y="2" width="114" height="64" rx="4" fill="#3b5375"/><rect x="44" y="70" width="114" height="18" rx="4" fill="#e5333f" opacity=".6"/>
+        <text x="21" y="49" fill="#fff" font-size="9" text-anchor="middle" font-family="Arial">links</text>
+        <text x="101" y="37" fill="#fff" font-size="9" text-anchor="middle" font-family="Arial">Programm</text>
+        <text x="101" y="82" fill="#fff" font-size="8" text-anchor="middle" font-family="Arial">unten (optional)</text>
+      </svg>
+      <p class="small text-muted mb-0" style="max-width:420px">Motiv links im Format 480 × 1080 Pixel, Motiv unten 1440 × 270 Pixel. Bilder als PNG, JPG, WebP oder GIF bis 10 MB. Wir prüfen die Motive vor der Ausstrahlung.</p>
+    </div>
+    <div class="mb-3"><label class="form-label fw-bold" for="titel">Titel der Kampagne *</label>
+      <input id="titel" name="titel" class="form-control" minlength="2" maxlength="200" value="{{ form.titel }}" required></div>
+    <div class="row g-3 mb-3">
+      <div class="col-md-6"><label class="form-label fw-bold" for="media_file">Motiv links (480 × 1080) *</label>
+        {% if uploads %}<input id="media_file" name="media_file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="form-control">{% endif %}
+        <input name="media_url" type="url" class="form-control{% if uploads %} mt-2{% endif %}" placeholder="{% if uploads %}… oder {% endif %}Link https://…" value="{{ form.media_url }}" aria-label="Motiv links als Link"></div>
+      <div class="col-md-6"><label class="form-label fw-bold" for="bottom_media_file">Motiv unten (1440 × 270, optional)</label>
+        {% if uploads %}<input id="bottom_media_file" name="bottom_media_file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="form-control">{% endif %}
+        <input name="bottom_media_url" type="url" class="form-control{% if uploads %} mt-2{% endif %}" placeholder="{% if uploads %}… oder {% endif %}Link https://…" value="{{ form.bottom_media_url }}" aria-label="Motiv unten als Link"></div>
+      <div class="col-md-5"><label class="form-label fw-bold" for="headline">Überschrift</label>
+        <input id="headline" name="headline" class="form-control" maxlength="120" value="{{ form.headline }}"></div>
+      <div class="col-md-5"><label class="form-label fw-bold" for="subline">Unterzeile</label>
+        <input id="subline" name="subline" class="form-control" maxlength="200" value="{{ form.subline }}"></div>
+      <div class="col-md-2"><label class="form-label fw-bold" for="background_color">Farbe</label>
+        <input id="background_color" name="background_color" type="color" class="form-control form-control-color w-100" value="{{ form.background_color|default:'#0a1220' }}"></div>
+    </div>
+
+    <h2 class="h5 mt-4 mb-3">2. Zeitraum &amp; Einblendungen</h2>
+    <div class="row g-3 mb-3">
+      <div class="col-md-4"><label class="form-label fw-bold" for="start_date">Start *</label>
+        <input id="start_date" name="start_date" type="date" min="{{ min_date }}" class="form-control" value="{{ form.start_date }}" required></div>
+      <div class="col-md-4"><label class="form-label fw-bold" for="end_date">Ende *</label>
+        <input id="end_date" name="end_date" type="date" min="{{ min_date }}" class="form-control" value="{{ form.end_date }}" required></div>
+      <div class="col-md-4"><label class="form-label fw-bold" for="plays_per_day">Einblendungen pro Tag</label>
+        <input id="plays_per_day" name="plays_per_day" type="number" min="1" max="48" class="form-control" value="{{ form.plays_per_day }}"></div>
+    </div>
+
+    <h2 class="h5 mt-4 mb-2">3. Zielgebiet</h2>
+    <p class="small text-muted">Nichts gewählt = bundesweit (DE · AT · CH).</p>
+    <div class="d-flex flex-wrap gap-2 mb-2">
+      {% for code, label in regions %}
+      <label class="form-check-label small border rounded px-2 py-1">
+        <input class="form-check-input me-1" type="checkbox" name="target_regions" value="{{ code }}" {% if code in targets %}checked{% endif %}>{{ label }}</label>
+      {% endfor %}
+    </div>
+    <div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="is_premium" id="is_premium" value="1"{% if request.POST.is_premium %} checked{% endif %}>
+      <label class="form-check-label small" for="is_premium"><strong>Premium-Platzierung</strong> (nur bundesweit) – bevorzugt im Twitch- und YouTube-Livestream</label></div>
+
+    {% include 'tv/werbekonto/_offer.html' with typ='l' %}
+
+    <h2 class="h5 mt-4 mb-3">4. Kontakt</h2>
+    <div class="row g-3 mb-3">
+      <div class="col-md-4"><label class="form-label fw-bold" for="contact_name">Ansprechpartner</label>
+        <input id="contact_name" name="contact_name" class="form-control" maxlength="200" value="{{ form.contact_name }}"></div>
+      <div class="col-md-4"><label class="form-label fw-bold" for="contact_email">E-Mail *</label>
+        <input id="contact_email" name="contact_email" type="email" class="form-control" value="{{ form.contact_email }}" required></div>
+      <div class="col-md-4"><label class="form-label fw-bold" for="contact_phone">Telefon</label>
+        <input id="contact_phone" name="contact_phone" class="form-control" maxlength="60" value="{{ form.contact_phone }}"></div>
+    </div>
+
+    <h2 class="h5 mt-4 mb-3">5. Zahlung &amp; Rechnungsadresse</h2>
+    {% include 'tv/werbekonto/_billing.html' %}
+    <div class="form-check mb-4"><input class="form-check-input" type="checkbox" name="consent" id="consent" value="1" required>
+      <label class="form-check-label small text-muted" for="consent">Ich bin einverstanden, dass RSL TV meine Angaben zur Bearbeitung dieser Buchung speichert und mich dazu kontaktiert, und besitze die Rechte an den Motiven. *</label></div>
+    <div class="d-flex gap-2">
+      <button type="submit" class="btn btn-rsl">Zahlungspflichtig buchen</button>
+      <a href="{% url 'werbekonto' %}" class="btn btn-outline-rsl">Abbrechen</a>
+    </div>
+  </form>
+</div></div></div>
+{% endblock %}

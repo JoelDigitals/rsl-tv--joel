@@ -1,0 +1,26 @@
+{# Zahlungsart + Rechnungsadresse – Felder heißen billing_<feld> #}
+<div class="rsl-card p-3 mb-3" style="background:var(--surface-2, rgba(255,255,255,.03))">
+  <div class="form-check mb-1">
+    <input class="form-check-input" type="radio" name="zahlungsart" id="zahlungsart_rechnung" value="rechnung" checked>
+    <label class="form-check-label fw-bold" for="zahlungsart_rechnung"><i class="bi bi-receipt"></i> Zahlung auf Rechnung</label>
+  </div>
+  <p class="small text-muted mb-0">Sie erhalten sofort eine Rechnung mit eigener Rechnungsnummer per E-Mail und in Ihrem Werbekonto. Zahlbar per Überweisung innerhalb des Zahlungsziels. Wird die Buchung abgelehnt oder zurückgezogen, wird die Rechnung storniert.</p>
+</div>
+<div class="row g-3 mb-3">
+  <div class="col-md-6"><label class="form-label fw-bold" for="billing_firma">Firma (Rechnung) *</label>
+    <input id="billing_firma" name="billing_firma" class="form-control" maxlength="200" autocomplete="organization" value="{{ billing.firma }}" required></div>
+  <div class="col-md-6"><label class="form-label fw-bold" for="billing_ansprechpartner">z. Hd.</label>
+    <input id="billing_ansprechpartner" name="billing_ansprechpartner" class="form-control" maxlength="200" autocomplete="name" value="{{ billing.ansprechpartner }}"></div>
+  <div class="col-md-6"><label class="form-label fw-bold" for="billing_strasse">Straße und Hausnummer *</label>
+    <input id="billing_strasse" name="billing_strasse" class="form-control" maxlength="200" autocomplete="street-address" value="{{ billing.strasse }}" required></div>
+  <div class="col-md-2"><label class="form-label fw-bold" for="billing_plz">PLZ *</label>
+    <input id="billing_plz" name="billing_plz" class="form-control" maxlength="12" autocomplete="postal-code" value="{{ billing.plz }}" required></div>
+  <div class="col-md-4"><label class="form-label fw-bold" for="billing_ort">Ort *</label>
+    <input id="billing_ort" name="billing_ort" class="form-control" maxlength="120" autocomplete="address-level2" value="{{ billing.ort }}" required></div>
+  <div class="col-md-6"><label class="form-label fw-bold" for="billing_land">Land</label>
+    <input id="billing_land" name="billing_land" class="form-control" maxlength="80" autocomplete="country-name" value="{{ billing.land|default:'Deutschland' }}"></div>
+  <div class="col-md-6"><label class="form-label fw-bold" for="billing_ust_id">USt-IdNr. <span class="text-muted fw-normal">(optional)</span></label>
+    <input id="billing_ust_id" name="billing_ust_id" class="form-control" maxlength="40" value="{{ billing.ust_id }}"></div>
+</div>
+<div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="invoice_ok" id="invoice_ok" value="1" required>
+  <label class="form-check-label small" for="invoice_ok">Ich bestelle zahlungspflichtig und bezahle auf Rechnung. *</label></div>

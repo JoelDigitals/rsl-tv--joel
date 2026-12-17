@@ -1,0 +1,62 @@
+{% extends 'tv/werbemanager/_layout.html' %}
+{% load humanize %}
+{% block wm_title %}Kundenbuchungen{% endblock %}
+
+{% block wm_content %}
+<p style="color:var(--text-3);max-width:860px">L-Werbung, die Kunden in ihrem Werbekonto gebucht haben. Mit „Freigeben“ wird sie im Studio als aktive L-Werbung für den gebuchten Zeitraum angelegt; „Ablehnen“ storniert die Rechnung. Werbespots geben Sie weiter im AD Manager des Studios frei.</p>
+
+<form method="get" class="d-flex gap-2 align-items-end mb-3">
+    <div>
+        <label class="form-label mb-1" for="f-status">Status</label>
+        <select id="f-status" name="status" class="form-select" onchange="this.form.submit()">
+            <option value="all"{% if status == 'all' %} selected{% endif %}>Alle</option>
+            {% for code, label in statuses %}<option value="{{ code }}"{% if status == code %} selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+    </div>
+</form>
+
+{% for b in bookings %}
+<div class="panel mb-3">
+    <div class="panel-head">
+        <h2 style="font-size:1.15rem">{{ b.titel }} <span class="muted" style="font-weight:500;color:var(--text-3)">– {{ b.firma }}</span></h2>
+        <span class="wm-badge {% if b.status == 'approved' %}on{% elif b.status == 'rejected' %}off{% elif b.status == 'pending' %}premium{% endif %}">{{ b.get_status_display }}</span>
+    </div>
+    <div class="panel-body">
+        <div class="preview-l mb-3">
+            <img src="{{ b.media_url }}" alt="Motiv links" loading="lazy">
+            {% if b.bottom_media_url %}<img src="{{ b.bottom_media_url }}" alt="Motiv unten" loading="lazy">{% endif %}
+            <div>
+                {% if b.headline %}<div style="font-weight:700">{{ b.headline }}</div>{% endif %}
+                {% if b.subline %}<div class="muted" style="color:var(--text-2)">{{ b.subline }}</div>{% endif %}
+                <div class="mt-1"><span style="display:inline-block;width:1rem;height:1rem;border-radius:4px;vertical-align:middle;background:{{ b.background_color }};border:1px solid var(--line)"></span> <span class="muted" style="color:var(--text-3)">{{ b.background_color }}</span></div>
+            </div>
+        </div>
+        <div class="row g-2" style="font-size:.95rem">
+            <div class="col-md-3"><span style="color:var(--text-3)">Zeitraum:</span> {{ b.start_date|date:"d.m.Y" }} – {{ b.end_date|date:"d.m.Y" }} ({{ b.tage }} Tage)</div>
+            <div class="col-md-3"><span style="color:var(--text-3)">Einblendungen:</span> {{ b.plays_per_day }}× pro Tag</div>
+            <div class="col-md-3"><span style="color:var(--text-3)">Zielgebiet:</span> {% if b.target_labels %}{{ b.target_labels|join:", " }}{% else %}bundesweit{% if b.is_premium %} · Premium{% endif %}{% endif %}</div>
+            <div class="col-md-3"><span style="color:var(--text-3)">Reichweite:</span> ≈ {{ b.kontakte|intcomma }} Kontakte</div>
+            <div class="col-md-3"><span style="color:var(--text-3)">Preis:</span> {{ b.preis_netto|floatformat:2 }} € netto</div>
+            <div class="col-md-3"><span style="color:var(--text-3)">Rechnung:</span> {% if b.rechnung %}<a href="{% url 'werbemanager_rechnung' b.rechnung.nummer %}">{{ b.rechnung.nummer }}</a> ({{ b.rechnung.get_status_display }}){% else %}–{% endif %}</div>
+            <div class="col-md-6"><span style="color:var(--text-3)">Kontakt:</span> {{ b.ansprechpartner|default:"–" }} · <a href="mailto:{{ b.email }}">{{ b.email }}</a>{% if b.telefon %} · {{ b.telefon }}{% endif %}</div>
+            {% if b.l_ad_id %}<div class="col-md-6"><span style="color:var(--text-3)">Im Studio:</span> <a href="{% url 'werbemanager_l_ad_edit' b.l_ad_id %}">L-Werbung bearbeiten</a></div>{% endif %}
+        </div>
+        <form method="post" action="{% url 'werbemanager_kundenbuchung' b.pk %}" class="mt-3 d-flex flex-wrap gap-2 align-items-end">
+            {% csrf_token %}
+            <input type="hidden" name="back_status" value="{{ status }}">
+            <div style="flex:1;min-width:260px">
+                <label class="form-label mb-1" for="note-{{ b.pk }}">Hinweis an den Kunden</label>
+                <input id="note-{{ b.pk }}" name="admin_note" class="form-control" value="{{ b.admin_note }}" maxlength="1000">
+            </div>
+            {% if b.status == 'pending' %}
+            <button class="btn btn-rsl" name="action" value="approve" type="submit"><i class="bi bi-check-lg"></i>Freigeben</button>
+            <button class="btn btn-ghost" name="action" value="reject" type="submit" onclick="return confirm('Buchung ablehnen und Rechnung stornieren?')"><i class="bi bi-x-lg"></i>Ablehnen</button>
+            {% endif %}
+            <button class="btn btn-ghost" name="action" value="note" type="submit">Hinweis speichern</button>
+        </form>
+    </div>
+</div>
+{% empty %}
+<div class="panel"><div class="panel-body"><p class="mb-0">Keine Kundenbuchungen in dieser Ansicht.</p></div></div>
+{% endfor %}
+{% endblock %}

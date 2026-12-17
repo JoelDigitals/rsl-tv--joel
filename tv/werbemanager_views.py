@@ -13,7 +13,10 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from rsl_tv import ad_manager_api as ads
+from rsl_tv import advertiser_api as acct
 from rsl_tv import broadcast_api as rsl_api
+
+from .models_werbung import LWerbungBuchung, Rechnung, WerbeEinstellungen
 
 PAGE = 'werbemanager'
 
@@ -72,6 +75,7 @@ def _with_dates(item, *keys):
 
 def _render(request, template, **ctx):
     ctx.setdefault('page', PAGE)
+    ctx.setdefault('pending_count', LWerbungBuchung.objects.filter(status='pending').count())
     ctx.setdefault('configured', ads.is_configured())
     ctx.setdefault('api_url', ads.API_URL)
     return render(request, f'tv/werbemanager/{template}', ctx)
@@ -126,9 +130,20 @@ def dashboard(request):
                     'last_played_dt': rsl_api.parse_dt(last) if last else None,
                 })
             stats.sort(key=lambda r: -(r['plays'] if isinstance(r['plays'], (int, float)) else 0))
+            # Reichweite: gemessene Tageszuschauer (Studio) × Anteil je Ausstrahlung × Ausstrahlungen
+            reach = acct.daily_viewers([])
+            share = acct.pricing()['view_share']
+            viewers = int(reach.get('daily_viewers') or 0)
+            for row in stats:
+                row['contacts'] = round(viewers * share * row['plays']) if isinstance(row['plays'], (int, float)) else None
+            ctx['reach'] = {'daily_viewers': viewers, 'per_play': round(viewers * share, 1),
+                            'days_measured': reach.get('days_measured'),
+                            'contacts_total': sum(r['contacts'] or 0 for r in stats)}
             ctx['stats'] = stats[:15]
         except ads.AdManagerError as e:
             ctx['error'] = e.message
+    ctx['pending_customer'] = LWerbungBuchung.objects.filter(status='pending').count()
+    ctx['open_invoices'] = Rechnung.objects.filter(status='offen').count()
     ctx['active_spots'] = sum(1 for s in ctx['spots'] if s.get('is_active', True))
     ctx['active_l_ads'] = sum(1 for a in ctx['l_ads'] if a.get('is_active', True))
     return _render(request, 'dashboard.html', **ctx)
@@ -382,3 +397,164 @@ def _back_to_breaks(request):
     url = reverse('werbemanager_breaks')
     back = request.POST.get('back_program_id', '')
     return redirect(f"{url}?{urlencode({'program_id': back})}" if back else url)
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Kundenbuchungen (L-Werbung aus dem Werbekonto) – prüfen und im Studio anlegen
+# ─────────────────────────────────────────────────────────────────────────────
+
+def _day_iso(d, end=False):
+    dt = datetime.combine(d, datetime.max.time().replace(microsecond=0) if end else datetime.min.time())
+    return timezone.make_aware(dt, timezone.get_current_timezone()).isoformat()
+
+
+@staff_member_required
+def customer_bookings(request):
+    status = request.GET.get('status', 'pending')
+    qs = LWerbungBuchung.objects.all()
+    if status in dict(LWerbungBuchung.STATUS):
+        qs = qs.filter(status=status)
+    bookings = list(qs[:200])
+    invoices = {r.buchung_ref: r for r in Rechnung.objects.filter(buchung_typ='l_werbung', buchung_ref__in=[str(b.pk) for b in bookings])}
+    for b in bookings:
+        b.rechnung = invoices.get(str(b.pk))
+    return _render(request, 'customer_bookings.html', bookings=bookings, status=status,
+                   statuses=LWerbungBuchung.STATUS, configured=True)
+
+
+@staff_member_required
+@require_POST
+def customer_booking_decide(request, pk):
+    buchung = LWerbungBuchung.objects.filter(pk=pk).first()
+    if not buchung:
+        messages.error(request, "Buchung nicht gefunden.")
+        return redirect('werbemanager_kundenbuchungen')
+    action = request.POST.get('action')
+    buchung.admin_note = request.POST.get('admin_note', buchung.admin_note).strip()
+    if action == 'approve' and buchung.status == 'pending':
+        cfg = WerbeEinstellungen.get()
+        try:
+            created = ads.create_l_ad({
+                'title': f"{buchung.firma}: {buchung.titel}"[:200],
+                'headline': buchung.headline, 'subline': buchung.subline,
+                'media_url': buchung.media_url, 'bottom_media_url': buchung.bottom_media_url or None,
+                'background_color': buchung.background_color or None,
+                'duration_seconds': min(max(cfg.l_dauer_sekunden, 10), 60), 'weight': 1,
+                'starts_at': _day_iso(buchung.start_date), 'expires_at': _day_iso(buchung.end_date, end=True),
+                'target_regions': buchung.target_regions, 'is_premium': buchung.is_premium, 'is_active': True,
+            }) or {}
+        except ads.AdManagerError as e:
+            messages.error(request, f"L-Werbung konnte im Studio nicht angelegt werden: {e.message}")
+            return redirect('werbemanager_kundenbuchungen')
+        buchung.l_ad_id = str(created.get('id') or '')
+        buchung.status = 'approved'
+        buchung.save()
+        messages.success(request, f"„{buchung.titel}“ freigegeben und im Studio angelegt.")
+    elif action == 'reject' and buchung.status == 'pending':
+        buchung.status = 'rejected'
+        buchung.save()
+        Rechnung.objects.filter(buchung_typ='l_werbung', buchung_ref=str(buchung.pk), status='offen').update(status='storniert')
+        messages.success(request, f"„{buchung.titel}“ abgelehnt, Rechnung storniert.")
+    else:
+        buchung.save(update_fields=['admin_note', 'updated_at'])
+        messages.success(request, "Hinweis gespeichert.")
+    return redirect(f"{reverse('werbemanager_kundenbuchungen')}?status={request.POST.get('back_status', 'pending')}")
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Rechnungen (Zahlung auf Rechnung, eigener Nummernkreis)
+# ─────────────────────────────────────────────────────────────────────────────
+
+@staff_member_required
+def invoice_list(request):
+    status = request.GET.get('status', '')
+    q = request.GET.get('q', '').strip()
+    qs = Rechnung.objects.all()
+    if status in dict(Rechnung.STATUS):
+        qs = qs.filter(status=status)
+    if q:
+        from django.db.models import Q
+        qs = qs.filter(Q(nummer__icontains=q) | Q(firma__icontains=q) | Q(email__icontains=q) | Q(leistung__icontains=q))
+    invoices = list(qs[:300])
+    totals = {'offen': 0, 'bezahlt': 0, 'ueberfaellig': 0}
+    for r in Rechnung.objects.exclude(status='storniert'):
+        totals['bezahlt' if r.status == 'bezahlt' else 'offen'] += r.brutto
+        if r.ueberfaellig:
+            totals['ueberfaellig'] += r.brutto
+    return _render(request, 'invoice_list.html', invoices=invoices, status=status, q=q,
+                   statuses=Rechnung.STATUS, totals=totals, configured=True)
+
+
+@staff_member_required
+def invoice_view(request, nummer):
+    r = Rechnung.objects.filter(nummer=nummer).first()
+    if not r:
+        messages.error(request, "Rechnung nicht gefunden.")
+        return redirect('werbemanager_rechnungen')
+    return render(request, 'tv/werbekonto/rechnung.html',
+                  {'r': r, 'cfg': WerbeEinstellungen.get(), 'back': reverse('werbemanager_rechnungen')})
+
+
+@staff_member_required
+@require_POST
+def invoice_status(request, nummer):
+    r = Rechnung.objects.filter(nummer=nummer).first()
+    new = request.POST.get('status')
+    if r and new in dict(Rechnung.STATUS):
+        r.status = new
+        r.bezahlt_am = timezone.localdate() if new == 'bezahlt' else None
+        r.save(update_fields=['status', 'bezahlt_am'])
+        messages.success(request, f"Rechnung {r.nummer}: {r.get_status_display()}.")
+    nxt = request.POST.get('next', '')
+    return redirect(nxt if nxt.startswith('/') and not nxt.startswith('//') else 'werbemanager_rechnungen')
+
+
+@staff_member_required
+@require_POST
+def invoice_send(request, nummer):
+    from .mail import send_rechnung
+    r = Rechnung.objects.filter(nummer=nummer).first()
+    if r and send_rechnung(r):
+        r.mail_gesendet = True
+        r.save(update_fields=['mail_gesendet'])
+        messages.success(request, f"Rechnung {r.nummer} an {r.email} geschickt.")
+    else:
+        messages.error(request, "Die Rechnung konnte nicht verschickt werden (Mailjet eingerichtet?).")
+    return redirect('werbemanager_rechnungen')
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Einstellungen: Preise der L-Werbung, Rechnungsdaten
+# ─────────────────────────────────────────────────────────────────────────────
+
+SETTING_FIELDS = ('l_preisfaktor', 'l_dauer_sekunden', 'ust_satz', 'zahlungsziel_tage', 'rechnung_praefix', 'absender',
+                  'kontoinhaber', 'iban', 'bic', 'bank', 'steuernummer', 'ust_id')
+
+
+@staff_member_required
+def settings_view(request):
+    cfg = WerbeEinstellungen.get()
+    if request.method == 'POST':
+        from decimal import Decimal, InvalidOperation
+        try:
+            cfg.l_preisfaktor = _int(request.POST.get('l_preisfaktor'), cfg.l_preisfaktor, 1, 1000)
+            cfg.l_dauer_sekunden = _int(request.POST.get('l_dauer_sekunden'), cfg.l_dauer_sekunden, 10, 60)
+            cfg.ust_satz = Decimal(request.POST.get('ust_satz', '19').replace(',', '.'))
+            cfg.zahlungsziel_tage = _int(request.POST.get('zahlungsziel_tage'), cfg.zahlungsziel_tage, 0, 120)
+            prefix = request.POST.get('rechnung_praefix', '').strip()
+            cfg.rechnung_praefix = (prefix or cfg.rechnung_praefix)[:20]
+            for f in ('absender', 'kontoinhaber', 'iban', 'bic', 'bank', 'steuernummer', 'ust_id'):
+                setattr(cfg, f, request.POST.get(f, '').strip())
+            cfg.kleinunternehmer = bool(request.POST.get('kleinunternehmer'))
+            cfg.full_clean()
+            cfg.save()
+            messages.success(request, "Einstellungen gespeichert.")
+            return redirect('werbemanager_einstellungen')
+        except (InvalidOperation, ValueError) as e:
+            messages.error(request, f"Bitte die Eingaben prüfen: {e}")
+        except Exception as e:  # ValidationError aus full_clean
+            messages.error(request, f"Bitte die Eingaben prüfen: {'; '.join(getattr(e, 'messages', [str(e)]))}")
+    from .models_werbung import Nummernkreis
+    kreis = Nummernkreis.objects.filter(name='rechnung', jahr=timezone.localdate().year).first()
+    return _render(request, 'settings.html', cfg=cfg, pricing=acct.pricing(), configured=True,
+                   next_number=f"{cfg.rechnung_praefix}-{timezone.localdate().year}-{(kreis.letzte_nummer if kreis else 0) + 1:05d}")

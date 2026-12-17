@@ -1684,3 +1684,9 @@ class Quelle(models.Model):
 
     def __str__(self):
         return self.name
+
+
+# Werbekonto & Werbemanager: Rechnungen, Nummernkreis, L-Werbung-Buchungen (eigene Datei)
+from .models_werbung import (  # noqa: E402,F401
+    LWerbungBuchung, Nummernkreis, Rechnung, WerbeEinstellungen, Werbekunde,
+)

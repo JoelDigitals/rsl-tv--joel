@@ -48,6 +48,10 @@ urlpatterns = [
     path('werbung/konto/abmelden/', werbekonto_views.logout_view, name='werbekonto_logout'),
     path('werbung/konto/aktivieren/', werbekonto_views.activate_view, name='werbekonto_aktivieren'),
     path('werbung/konto/neu/', werbekonto_views.new_booking, name='werbekonto_neu'),
+    path('werbung/konto/l-werbung/neu/', werbekonto_views.new_l_booking, name='werbekonto_l_neu'),
+    path('werbung/konto/l-werbung/<int:pk>/zurueckziehen/', werbekonto_views.withdraw_l, name='werbekonto_l_zurueckziehen'),
+    path('werbung/konto/angebot/', werbekonto_views.angebot, name='werbekonto_angebot'),
+    path('werbung/konto/rechnung/<str:nummer>/', werbekonto_views.rechnung_view, name='werbekonto_rechnung'),
     path('werbung/konto/<str:booking_id>/pausieren/', werbekonto_views.pause, name='werbekonto_pausieren'),
     path('werbung/konto/<str:booking_id>/zurueckziehen/', werbekonto_views.withdraw, name='werbekonto_zurueckziehen'),
 
@@ -68,6 +72,13 @@ urlpatterns = [
     path('werbemanager/werbepausen/neu/', werbemanager_views.break_save, name='werbemanager_break_new'),
     path('werbemanager/werbepausen/<str:break_id>/', werbemanager_views.break_save, name='werbemanager_break_save'),
     path('werbemanager/werbepausen/<str:break_id>/loeschen/', werbemanager_views.break_delete, name='werbemanager_break_delete'),
+    path('werbemanager/kundenbuchungen/', werbemanager_views.customer_bookings, name='werbemanager_kundenbuchungen'),
+    path('werbemanager/kundenbuchungen/<int:pk>/', werbemanager_views.customer_booking_decide, name='werbemanager_kundenbuchung'),
+    path('werbemanager/rechnungen/', werbemanager_views.invoice_list, name='werbemanager_rechnungen'),
+    path('werbemanager/rechnungen/<str:nummer>/', werbemanager_views.invoice_view, name='werbemanager_rechnung'),
+    path('werbemanager/rechnungen/<str:nummer>/status/', werbemanager_views.invoice_status, name='werbemanager_rechnung_status'),
+    path('werbemanager/rechnungen/<str:nummer>/senden/', werbemanager_views.invoice_send, name='werbemanager_rechnung_senden'),
+    path('werbemanager/einstellungen/', werbemanager_views.settings_view, name='werbemanager_einstellungen'),
     
     # ══════════════════════════════════════════════════════════════════════════
     # API ENDPUNKTE (JSON für FFmpeg & Frontend)

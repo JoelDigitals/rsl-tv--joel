@@ -11,6 +11,8 @@ import json
 import logging
 import os
 import re
+import threading
+import time
 from collections import OrderedDict
 from datetime import datetime
 
@@ -64,16 +66,27 @@ def _fetch(resource, limit=MAX_LIMIT, offset=0, id=None):
         return None
 
 
+# Daten bleiben bis zu 6 Stunden im Cache. Ist ein Eintrag älter als seine TTL, wird neu geladen –
+# schlägt das fehl, gibt es die alten Daten statt einer leeren Seite.
+STALE_TTL = 6 * 3600
+
+
 def _cached(key, ttl, loader, empty):
-    data = cache.get(key)
-    if data is not None:
-        return data
+    entry = cache.get(key)
+    now = time.time()
+    if isinstance(entry, dict) and "t" in entry:
+        # Die Hintergrund-Aktualisierung hält diese Listen frisch – nie auf die API warten.
+        if now - entry["t"] < ttl or (key in _REFRESHED_KEYS and refresher_alive()):
+            return entry["v"]
+    else:
+        entry = None
     data = loader()
     if data is None:
-        # Fehler nur kurz cachen, damit die Seite nicht bei jedem Aufruf hängt
-        cache.set(key, empty, 30)
-        return empty
-    cache.set(key, data, ttl)
+        fallback = entry["v"] if entry else empty
+        # Nach einem Fehler erst in 30 Sekunden wieder versuchen, damit Seiten nicht bei jedem Aufruf hängen.
+        cache.set(key, {"t": now - ttl + 30, "v": fallback}, STALE_TTL if entry else 60)
+        return fallback
+    cache.set(key, {"t": now, "v": data}, STALE_TTL)
     return data
 
 
@@ -93,6 +106,64 @@ def _fetch_all(resource, max_items=1000):
 
 def _list(resource):
     return _cached(f"rslapi:{resource}", CACHE_TTL[resource], lambda: _fetch_all(resource), [])
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Hintergrund-Aktualisierung: lädt Programm, Nachrichten usw. regelmäßig vor und
+# baut danach die wichtigsten Seiten als fertiges HTML (rsl_tv/page_cache.py).
+# Läuft je Server-Prozess einmal und wird beim ersten Seitenaufruf gestartet.
+# ─────────────────────────────────────────────────────────────────────────────
+
+REFRESH_EVERY = {"broadcast": 20, "studios": 20, "schedule": 60, "news": 60, "library": 60, "programs": 60}
+_REFRESHED_KEYS = {f"rslapi:{r}" for r in REFRESH_EVERY}
+PREBUILD_EVERY = 60
+_refresher = {"thread": None, "beat": 0.0}
+_refresher_lock = threading.Lock()
+
+
+def refresher_alive():
+    t = _refresher["thread"]
+    return bool(t and t.is_alive() and time.time() - _refresher["beat"] < 180)
+
+
+def _refresh(resource):
+    data = _fetch(resource, limit=1) if resource == "broadcast" else _fetch_all(resource)
+    if data is not None:
+        cache.set(f"rslapi:{resource}", {"t": time.time(), "v": data}, STALE_TTL)
+
+
+def _refresh_loop():
+    from django.db import close_old_connections
+    last, last_build = {}, 0.0
+    while True:
+        _refresher["beat"] = time.time()
+        try:
+            for resource, every in REFRESH_EVERY.items():
+                if time.time() - last.get(resource, 0) >= every:
+                    _refresh(resource)
+                    last[resource] = time.time()
+            if time.time() - last_build >= PREBUILD_EVERY:
+                from rsl_tv import page_cache
+                page_cache.prebuild()
+                last_build = time.time()
+        except Exception:  # Der Thread darf nie sterben – beim nächsten Durchlauf erneut versuchen.
+            logger.exception("Hintergrund-Aktualisierung fehlgeschlagen")
+        finally:
+            close_old_connections()
+        time.sleep(5)
+
+
+def ensure_refresher():
+    """Startet die Hintergrund-Aktualisierung in diesem Prozess (idempotent)."""
+    if refresher_alive() or os.environ.get("RSL_DISABLE_REFRESH") == "1":
+        return
+    with _refresher_lock:
+        if refresher_alive():
+            return
+        _refresher["beat"] = time.time()
+        t = threading.Thread(target=_refresh_loop, name="rsl-refresh", daemon=True)
+        _refresher["thread"] = t
+        t.start()
 
 
 # ─────────────────────────────────────────────────────────────────────────────

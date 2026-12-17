@@ -221,3 +221,14 @@ def send_new_booking_admin(booking):
         settings.ADMIN_EMAIL, 'RSL Admin',
         f'Neue Buchung: {booking.company_name} – {booking.get_package_display()}', html
     )
+
+
+def send_rechnung(rechnung):
+    """Schickt eine Rechnung aus dem Werbekonto (Modell Rechnung) mit Zahlungsdaten an den Kunden."""
+    from django.template.loader import render_to_string
+    from .models_werbung import WerbeEinstellungen
+    html = render_to_string('tv/werbekonto/_rechnung.html', {'r': rechnung, 'cfg': WerbeEinstellungen.get(), 'mail': True})
+    text = (f"Rechnung {rechnung.nummer} über {rechnung.brutto:.2f} €, fällig am {rechnung.faellig_am:%d.%m.%Y}. "
+            f"Sie finden die Rechnung auch in Ihrem Werbekonto: {settings.SITE_URL}/werbung/konto/").replace('.', ',', 1)
+    return send_mailjet(rechnung.email, rechnung.ansprechpartner or rechnung.firma,
+                        f'RSL TV – Rechnung {rechnung.nummer}', html, text)

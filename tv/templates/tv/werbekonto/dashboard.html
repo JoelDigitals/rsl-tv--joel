@@ -1,22 +1,30 @@
 {% extends 'base.html' %}
+{% load humanize %}
 {% block title %}Meine Buchungen – Werbekonto – RSL{% endblock %}
 {% block content %}
 {% include 'tv/werbekonto/_header.html' with heading="Meine " heading_red="Werbung" subline=profile.company_name %}
 <div class="container py-4">
   {% if error %}<div class="alert alert-danger">{{ error }}</div>{% endif %}
   <div class="row g-3 mb-4">
-    <div class="col-4"><div class="rsl-card p-3"><div class="small text-muted text-uppercase">Buchungen</div><div class="fs-3 fw-bold">{{ counts.total }}</div></div></div>
-    <div class="col-4"><div class="rsl-card p-3"><div class="small text-muted text-uppercase">In Prüfung</div><div class="fs-3 fw-bold">{{ counts.pending }}</div></div></div>
-    <div class="col-4"><div class="rsl-card p-3"><div class="small text-muted text-uppercase">Freigegeben</div><div class="fs-3 fw-bold">{{ counts.approved }}</div></div></div>
+    <div class="col-6 col-lg"><div class="rsl-card p-3"><div class="small text-muted text-uppercase">Buchungen</div><div class="fs-3 fw-bold">{{ counts.total }}</div></div></div>
+    <div class="col-6 col-lg"><div class="rsl-card p-3"><div class="small text-muted text-uppercase">In Prüfung</div><div class="fs-3 fw-bold">{{ counts.pending }}</div></div></div>
+    <div class="col-6 col-lg"><div class="rsl-card p-3"><div class="small text-muted text-uppercase">Freigegeben</div><div class="fs-3 fw-bold">{{ counts.approved }}</div></div></div>
+    <div class="col-6 col-lg"><div class="rsl-card p-3"><div class="small text-muted text-uppercase">Geplante Kontakte</div><div class="fs-3 fw-bold">≈ {{ counts.contacts|intcomma }}</div></div></div>
+    <div class="col-12 col-lg"><div class="rsl-card p-3"><div class="small text-muted text-uppercase">Offene Rechnungen</div><div class="fs-3 fw-bold">{{ counts.open_invoices }}</div></div></div>
   </div>
-  <div class="d-flex justify-content-between align-items-center mb-3">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <h2 class="h4 mb-0">Meine Buchungen</h2>
-    <a href="{% url 'werbekonto_neu' %}" class="btn btn-rsl"><i class="bi bi-plus-lg"></i> Neue Buchung</a>
+    <div class="d-flex gap-2 flex-wrap">
+      <a href="{% url 'werbekonto_neu' %}" class="btn btn-rsl"><i class="bi bi-film"></i> Werbespot buchen</a>
+      <a href="{% url 'werbekonto_l_neu' %}" class="btn btn-outline-rsl"><i class="bi bi-layout-sidebar"></i> L-Werbung buchen</a>
+    </div>
   </div>
+
   {% for b in bookings %}
   <div class="rsl-card p-4 mb-3" id="b-{{ b.id }}">
     <div class="d-flex flex-wrap justify-content-between gap-2">
       <div>
+        <div class="small text-muted text-uppercase">Werbespot</div>
         <h3 class="h5 mb-1">{{ b.ad_title }}</h3>
         <div class="small text-muted">Zeitraum {{ b.start|date:"d.m.Y"|default:"–" }} – {{ b.end|date:"d.m.Y"|default:"–" }}</div>
       </div>
@@ -24,15 +32,17 @@
     </div>
     <div class="row g-2 small mt-2">
       <div class="col-6 col-md-3"><span class="text-muted">Platzierung:</span> {{ b.desired_slot|default:"–" }}</div>
-      <div class="col-6 col-md-3"><span class="text-muted">Pro Tag:</span> {{ b.plays_per_day|default:"–" }}×</div>
+      <div class="col-6 col-md-3"><span class="text-muted">Pro Tag:</span> {{ b.plays_per_day|default:"–" }}× ({{ b.planned_plays|intcomma }} gesamt)</div>
       <div class="col-6 col-md-3"><span class="text-muted">Zielgebiet:</span> {% if b.target_labels %}{{ b.target_labels|join:", " }}{% else %}Bundesweit{% if b.is_premium %} · Premium{% endif %}{% endif %}</div>
-      <div class="col-6 col-md-3"><span class="text-muted">Richtpreis:</span> {% if b.price_eur is not None %}{{ b.price_eur|floatformat:2 }} €{% else %}–{% endif %}</div>
+      <div class="col-6 col-md-3"><span class="text-muted">Reichweite:</span> {% if b.planned_contacts is not None %}≈ {{ b.planned_contacts|intcomma }} Kontakte{% else %}–{% endif %}</div>
+      <div class="col-6 col-md-3"><span class="text-muted">Preis:</span> {% if b.price_eur is not None %}{{ b.price_eur|floatformat:2 }} € netto{% else %}–{% endif %}</div>
+      <div class="col-6 col-md-3"><span class="text-muted">Rechnung:</span> {% if b.rechnung %}<a href="{% url 'werbekonto_rechnung' b.rechnung.nummer %}">{{ b.rechnung.nummer }}</a> · {{ b.rechnung.get_status_display }}{% else %}–{% endif %}</div>
     </div>
     {% if b.admin_note %}<div class="alert alert-secondary small mt-3 mb-0"><strong>Hinweis von RSL TV:</strong> {{ b.admin_note }}</div>{% endif %}
     <div class="d-flex flex-wrap gap-2 mt-3">
       {% if b.spot_video_url %}<a class="btn btn-sm btn-outline-rsl" href="{{ b.spot_video_url }}" target="_blank" rel="noopener">Spot ansehen</a>{% endif %}
       {% if b.status == 'pending' %}
-      <form method="post" action="{% url 'werbekonto_zurueckziehen' b.id %}" onsubmit="return confirm('Anfrage zurückziehen?')">{% csrf_token %}
+      <form method="post" action="{% url 'werbekonto_zurueckziehen' b.id %}" onsubmit="return confirm('Anfrage zurückziehen? Die Rechnung wird storniert.')">{% csrf_token %}
         <button class="btn btn-sm btn-outline-danger" type="submit">Zurückziehen</button></form>
       {% endif %}
       {% if b.status == 'approved' and b.spot_id %}
@@ -41,14 +51,15 @@
         {% else %}<input type="hidden" name="paused" value="1"><button class="btn btn-sm btn-outline-rsl" type="submit">Pausieren</button>{% endif %}
       </form>
       {% endif %}
-      {% if b.spot_id %}<a class="btn btn-sm btn-outline-rsl" href="?statistik={{ b.id }}#b-{{ b.id }}">Statistik</a>{% endif %}
+      {% if b.spot_id %}<a class="btn btn-sm btn-outline-rsl" href="?statistik={{ b.id }}#b-{{ b.id }}">Statistik &amp; Reichweite</a>{% endif %}
     </div>
     {% if stats and stats_for == b.id %}
     <div class="mt-3 pt-3 border-top">
       <div class="row g-2 text-center mb-3">
-        <div class="col-4"><div class="small text-muted">Ausstrahlungen</div><div class="fs-4 fw-bold">{{ stats.total }}</div></div>
-        <div class="col-4"><div class="small text-muted">Heute</div><div class="fs-4 fw-bold">{{ stats.today }}</div></div>
-        <div class="col-4"><div class="small text-muted">Status</div><div class="fs-4 fw-bold">{% if stats.is_active %}Aktiv{% else %}Pausiert{% endif %}</div></div>
+        <div class="col-6 col-md-3"><div class="small text-muted">Ausstrahlungen</div><div class="fs-4 fw-bold">{{ stats.total|intcomma }}</div></div>
+        <div class="col-6 col-md-3"><div class="small text-muted">Heute</div><div class="fs-4 fw-bold">{{ stats.today }}</div></div>
+        <div class="col-6 col-md-3"><div class="small text-muted">Erreichte Kontakte</div><div class="fs-4 fw-bold">{% if stats.contacts is not None %}{{ stats.contacts|intcomma }}{% else %}≈ {{ stats.contacts_estimated|intcomma }}{% endif %}</div>{% if stats.contacts is None %}<div class="small text-muted">geschätzt</div>{% endif %}</div>
+        <div class="col-6 col-md-3"><div class="small text-muted">Status</div><div class="fs-4 fw-bold">{% if stats.is_active %}Aktiv{% else %}Pausiert{% endif %}</div></div>
       </div>
       {% for d in stats.by_day %}
       <div class="d-flex align-items-center gap-2 small mb-1">
@@ -61,8 +72,58 @@
     </div>
     {% endif %}
   </div>
-  {% empty %}
-  <div class="rsl-card p-5 text-center text-muted">Noch keine Buchungen. <a href="{% url 'werbekonto_neu' %}">Erste Buchung anlegen</a></div>
   {% endfor %}
+
+  {% for b in l_bookings %}
+  <div class="rsl-card p-4 mb-3" id="l-{{ b.pk }}">
+    <div class="d-flex flex-wrap justify-content-between gap-2">
+      <div class="d-flex gap-3">
+        <img src="{{ b.media_url }}" alt="" style="height:72px;border-radius:6px;border:1px solid var(--line)" loading="lazy" onerror="this.remove()">
+        <div>
+          <div class="small text-muted text-uppercase">L-Werbung</div>
+          <h3 class="h5 mb-1">{{ b.titel }}</h3>
+          <div class="small text-muted">Zeitraum {{ b.start_date|date:"d.m.Y" }} – {{ b.end_date|date:"d.m.Y" }}</div>
+        </div>
+      </div>
+      <span class="badge bg-{{ b.status_color }} align-self-start">{{ b.status_label }}</span>
+    </div>
+    <div class="row g-2 small mt-2">
+      <div class="col-6 col-md-3"><span class="text-muted">Pro Tag:</span> {{ b.plays_per_day }} Einblendungen</div>
+      <div class="col-6 col-md-3"><span class="text-muted">Zielgebiet:</span> {% if b.target_labels %}{{ b.target_labels|join:", " }}{% else %}Bundesweit{% if b.is_premium %} · Premium{% endif %}{% endif %}</div>
+      <div class="col-6 col-md-3"><span class="text-muted">Reichweite:</span> ≈ {{ b.kontakte|intcomma }} Kontakte</div>
+      <div class="col-6 col-md-3"><span class="text-muted">Rechnung:</span> {% if b.rechnung %}<a href="{% url 'werbekonto_rechnung' b.rechnung.nummer %}">{{ b.rechnung.nummer }}</a> · {{ b.rechnung.get_status_display }}{% else %}–{% endif %}</div>
+    </div>
+    {% if b.admin_note %}<div class="alert alert-secondary small mt-3 mb-0"><strong>Hinweis von RSL TV:</strong> {{ b.admin_note }}</div>{% endif %}
+    {% if b.status == 'pending' %}
+    <form method="post" action="{% url 'werbekonto_l_zurueckziehen' b.pk %}" class="mt-3" onsubmit="return confirm('L-Werbung zurückziehen? Die Rechnung wird storniert.')">{% csrf_token %}
+      <button class="btn btn-sm btn-outline-danger" type="submit">Zurückziehen</button></form>
+    {% endif %}
+  </div>
+  {% endfor %}
+
+  {% if not bookings and not l_bookings %}
+  <div class="rsl-card p-5 text-center text-muted">Noch keine Buchungen. <a href="{% url 'werbekonto_neu' %}">Werbespot buchen</a> oder <a href="{% url 'werbekonto_l_neu' %}">L-Werbung buchen</a>.</div>
+  {% endif %}
+
+  {% if invoices %}
+  <h2 class="h4 mt-5 mb-3">Meine Rechnungen</h2>
+  <div class="rsl-card p-0" style="overflow-x:auto">
+    <table class="table mb-0" style="--bs-table-bg:transparent;--bs-table-color:var(--text)">
+      <thead><tr><th>Nummer</th><th>Datum</th><th>Leistung</th><th class="text-end">Betrag</th><th>Fällig</th><th>Status</th></tr></thead>
+      <tbody>
+      {% for r in invoices %}
+      <tr>
+        <td><a href="{% url 'werbekonto_rechnung' r.nummer %}">{{ r.nummer }}</a></td>
+        <td>{{ r.rechnungsdatum|date:"d.m.Y" }}</td>
+        <td>{{ r.leistung }}</td>
+        <td class="text-end">{{ r.brutto|floatformat:2 }} €</td>
+        <td>{{ r.faellig_am|date:"d.m.Y" }}</td>
+        <td>{% if r.status == 'bezahlt' %}<span class="badge bg-success">Bezahlt</span>{% elif r.status == 'storniert' %}<span class="badge bg-secondary">Storniert</span>{% elif r.ueberfaellig %}<span class="badge bg-danger">Überfällig</span>{% else %}<span class="badge bg-warning text-dark">Offen</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
 </div>
 {% endblock %}

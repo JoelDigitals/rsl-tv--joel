@@ -1,4 +1,5 @@
 {% extends 'tv/werbemanager/_layout.html' %}
+{% load humanize %}
 
 {% block wm_content %}
 {% if status is not None %}
@@ -12,6 +13,21 @@
     </div>
     <div class="stat-tile"><div class="label">Aktive Werbespots</div><div class="value">{{ active_spots }}</div><div style="color:var(--text-3);font-size:.88rem">von {{ spots|length }}</div></div>
     <div class="stat-tile"><div class="label">Aktive L-Werbungen</div><div class="value">{{ active_l_ads }}</div><div style="color:var(--text-3);font-size:.88rem">von {{ l_ads|length }}</div></div>
+    {% if reach %}
+    <div class="stat-tile">
+        <div class="label">Erreichte Werbekontakte (30 Tage)</div>
+        <div class="value">{{ reach.contacts_total|intcomma }}</div>
+        <div style="color:var(--text-3);font-size:.88rem">{{ reach.daily_viewers|intcomma }} Zuschauer/Tag · ≈ {{ reach.per_play }} je Ausstrahlung</div>
+    </div>
+    {% endif %}
+    <a class="stat-tile" href="{% url 'werbemanager_kundenbuchungen' %}" style="text-decoration:none;color:inherit">
+        <div class="label">Kundenbuchungen in Prüfung</div><div class="value">{{ pending_customer }}</div>
+        <div style="color:var(--text-3);font-size:.88rem">L-Werbung aus dem Werbekonto</div>
+    </a>
+    <a class="stat-tile" href="{% url 'werbemanager_rechnungen' %}?status=offen" style="text-decoration:none;color:inherit">
+        <div class="label">Offene Rechnungen</div><div class="value">{{ open_invoices }}</div>
+        <div style="color:var(--text-3);font-size:.88rem">Zahlung auf Rechnung</div>
+    </a>
 </div>
 {% endif %}
 
@@ -22,23 +38,25 @@
 </div>
 
 <div class="panel">
-    <div class="panel-head"><h2>Ausspielungen je Spot</h2><a href="{% url 'werbemanager_spots' %}" class="section-link" style="font-size:.92rem">Alle Spots</a></div>
+    <div class="panel-head"><h2>Ausspielungen und Reichweite je Spot</h2><a href="{% url 'werbemanager_spots' %}" class="section-link" style="font-size:.92rem">Alle Spots</a></div>
     {% if stats %}
     <div class="wm-scroll">
     <table class="wm-table">
-        <thead><tr><th>Spot</th><th>Ausspielungen</th><th>Heute</th><th>Zuletzt</th></tr></thead>
+        <thead><tr><th>Spot</th><th>Ausspielungen</th><th>Heute</th><th>Werbekontakte</th><th>Zuletzt</th></tr></thead>
         <tbody>
         {% for s in stats %}
         <tr>
             <td>{{ s.title }}</td>
-            <td class="num">{{ s.plays }}</td>
+            <td class="num">{{ s.plays|intcomma }}</td>
             <td class="num">{{ s.plays_today }}</td>
+            <td class="num">{% if s.contacts is not None %}≈ {{ s.contacts|intcomma }}{% else %}–{% endif %}</td>
             <td class="muted">{% if s.last_played_dt %}{{ s.last_played_dt|date:"d.m.Y, H:i" }} Uhr{% else %}–{% endif %}</td>
         </tr>
         {% endfor %}
         </tbody>
     </table>
     </div>
+    {% if reach %}<div class="panel-body pt-2"><p class="mb-0 muted" style="color:var(--text-3);font-size:.88rem">Werbekontakte = Ausspielungen × gemessene Zuschauer pro Tag ({{ reach.daily_viewers|intcomma }}, Schnitt über {{ reach.days_measured|default:"–" }} Tage) × Anteil je Ausstrahlung laut Preisliste des Studios.</p></div>{% endif %}
     {% else %}
     <div class="panel-body"><p class="mb-0">Noch keine Ausspielungen erfasst.</p></div>
     {% endif %}

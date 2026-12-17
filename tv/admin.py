@@ -945,3 +945,31 @@ class QuelleAdmin(admin.ModelAdmin):
     list_editable = ['reihenfolge', 'is_active']
     search_fields = ['name', 'beschreibung', 'url']
     fields = ['name', 'kategorie', 'url', 'beschreibung', 'lizenz', 'reihenfolge', 'is_active']
+
+
+# ── Werbekonto: Rechnungen, Nummernkreis, L-Werbung-Buchungen ───────────────
+from .models_werbung import LWerbungBuchung, Nummernkreis, Rechnung, WerbeEinstellungen, Werbekunde  # noqa: E402
+
+
+@admin.register(Rechnung)
+class RechnungAdmin(admin.ModelAdmin):
+    list_display = ['nummer', 'rechnungsdatum', 'firma', 'leistung', 'netto', 'status', 'faellig_am']
+    list_filter = ['status', 'buchung_typ']
+    search_fields = ['nummer', 'firma', 'email', 'leistung']
+    readonly_fields = ['nummer', 'created_at']
+
+
+@admin.register(LWerbungBuchung)
+class LWerbungBuchungAdmin(admin.ModelAdmin):
+    list_display = ['titel', 'firma', 'start_date', 'end_date', 'status', 'preis_netto']
+    list_filter = ['status']
+    search_fields = ['titel', 'firma', 'email']
+
+
+admin.site.register(Werbekunde)
+admin.site.register(WerbeEinstellungen)
+
+
+@admin.register(Nummernkreis)
+class NummernkreisAdmin(admin.ModelAdmin):
+    list_display = ['name', 'jahr', 'letzte_nummer']

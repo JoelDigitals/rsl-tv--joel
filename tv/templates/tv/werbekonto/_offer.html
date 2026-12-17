@@ -1,0 +1,50 @@
+{# Live-Angebot: Ausstrahlungen, Reichweite (gemessene Zuschauer im Zielgebiet), Preis. typ = "spot" oder "l" #}
+<div class="rsl-card p-3 mb-4" id="offer" aria-live="polite" style="border:1px solid var(--line-strong)">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+    <h2 class="h6 mb-0 text-uppercase" style="letter-spacing:.5px">Ihr Angebot</h2>
+    <span class="small text-muted" data-o="status">wird berechnet …</span>
+  </div>
+  <div class="row g-2 text-center">
+    <div class="col-6 col-md-3"><div class="small text-muted">{% if typ == 'l' %}Einblendungen{% else %}Ausstrahlungen{% endif %}</div><div class="fs-4 fw-bold" data-o="plays">–</div></div>
+    <div class="col-6 col-md-3"><div class="small text-muted">Erreichte Werbekontakte</div><div class="fs-4 fw-bold" data-o="contacts">–</div></div>
+    <div class="col-6 col-md-3"><div class="small text-muted">Zuschauer pro Tag im Gebiet</div><div class="fs-4 fw-bold" data-o="viewers">–</div></div>
+    <div class="col-6 col-md-3"><div class="small text-muted">Preis</div><div class="fs-4 fw-bold" style="color:var(--rsl-red, #e5333f)" data-o="price">–</div><div class="small text-muted" data-o="net"></div></div>
+  </div>
+  <p class="small text-muted mt-2 mb-0">Reichweite aus den gemessenen Zuschauern von RSL TV (Schnitt der letzten 30 Tage) im gewählten Zielgebiet. Verbindlich wird die Rechnung mit dem hier angezeigten Preis erstellt.</p>
+</div>
+<script>
+(function () {
+  var form = document.getElementById('offer').closest('form');
+  var out = {};
+  document.querySelectorAll('#offer [data-o]').forEach(function (el) { out[el.dataset.o] = el; });
+  var fmt = function (n) { return Number(n).toLocaleString('de-DE'); };
+  var eur = function (n) { return Number(n).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' }); };
+  var timer = null, seq = 0;
+  function update() {
+    var p = new URLSearchParams();
+    p.set('typ', '{{ typ }}');
+    ['start_date', 'end_date', 'plays_per_day', 'spot_duration_seconds', 'desired_slot'].forEach(function (n) {
+      var el = form.elements[n]; if (el && el.value) p.set(n, el.value);
+    });
+    var prem = form.elements['is_premium']; if (prem && prem.checked) p.set('is_premium', '1');
+    form.querySelectorAll('input[name="target_regions"]:checked').forEach(function (el) { p.append('target_regions', el.value); });
+    var my = ++seq;
+    out.status.textContent = 'wird berechnet …';
+    fetch('{% url "werbekonto_angebot" %}?' + p.toString(), { headers: { 'Accept': 'application/json' } })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (my !== seq) return;
+        out.plays.textContent = fmt(d.plays) + (d.days ? ' in ' + d.days + ' Tagen' : '');
+        out.contacts.textContent = d.daily_viewers ? '≈ ' + fmt(d.contacts) : 'noch nicht gemessen';
+        out.viewers.textContent = fmt(d.daily_viewers);
+        out.price.textContent = eur(d.brutto);
+        out.net.textContent = d.kleinunternehmer ? 'ohne USt. (§ 19 UStG)' : eur(d.netto) + ' netto + USt.';
+        out.status.textContent = d.minimum_applied ? 'inkl. Mindestpreis' : (d.premium ? 'mit Premium-Platzierung' : 'aktuell');
+      })
+      .catch(function () { if (my === seq) out.status.textContent = 'Angebot gerade nicht verfügbar'; });
+  }
+  form.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(update, 350); });
+  form.addEventListener('change', function () { clearTimeout(timer); timer = setTimeout(update, 150); });
+  update();
+})();
+</script>

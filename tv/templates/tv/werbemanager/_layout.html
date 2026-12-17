@@ -44,7 +44,7 @@
 <header class="page-head">
     <div class="wrap">
         <h1>{% block wm_heading %}Werbemanager{% endblock %}</h1>
-        <p class="lead">{% block wm_lead %}Werbespots, L-Werbung und Werbepausen – direkt im RSL Studio.{% endblock %}</p>
+        <p class="lead">{% block wm_lead %}Werbespots, L-Werbung, Werbepausen, Kundenbuchungen und Rechnungen.{% endblock %}</p>
     </div>
 </header>
 <nav class="wm-nav" aria-label="Werbemanager">
@@ -54,6 +54,10 @@
         <a href="{{ u_spots }}" class="{% if u_spots in request.path %}active{% endif %}"><i class="bi bi-film"></i>Werbespots</a>
         <a href="{{ u_lads }}" class="{% if u_lads in request.path %}active{% endif %}"><i class="bi bi-layout-sidebar"></i>L-Werbung</a>
         <a href="{{ u_breaks }}" class="{% if u_breaks in request.path %}active{% endif %}"><i class="bi bi-pause-btn"></i>Werbepausen</a>
+        {% url 'werbemanager_kundenbuchungen' as u_kb %}{% url 'werbemanager_rechnungen' as u_re %}{% url 'werbemanager_einstellungen' as u_set %}
+        <a href="{{ u_kb }}" class="{% if u_kb in request.path %}active{% endif %}"><i class="bi bi-person-check"></i>Kundenbuchungen{% if pending_count %} <span class="wm-badge premium">{{ pending_count }}</span>{% endif %}</a>
+        <a href="{{ u_re }}" class="{% if u_re in request.path %}active{% endif %}"><i class="bi bi-receipt"></i>Rechnungen</a>
+        <a href="{{ u_set }}" class="{% if u_set in request.path %}active{% endif %}"><i class="bi bi-gear"></i>Einstellungen</a>
     </div>
 </nav>
 <section class="section">
