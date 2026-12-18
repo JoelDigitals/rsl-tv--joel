@@ -11,6 +11,7 @@ sync() läuft automatisch beim Aufruf der Mediathek (höchstens alle
 SYNC_INTERVAL Sekunden) und per Befehl: python manage.py sync_mediathek
 """
 import logging
+from datetime import timedelta
 
 from django.core.cache import cache
 from django.db import DatabaseError, connection, transaction
@@ -22,6 +23,8 @@ from .models import ArchivedBroadcast
 logger = logging.getLogger(__name__)
 
 SYNC_INTERVAL = 120
+# Der Studio-Player kennt Ausgaben nur 14 Tage lang (MEDIATHEK_DAYS im Studio); mit etwas Puffer.
+EDITION_PLAYER_DAYS = 13
 _SYNC_KEY = "mediathek:archive:last-sync"
 
 
@@ -126,6 +129,21 @@ def as_items(objs):
     return [as_item(o, programs) for o in objs]
 
 
+def _player_url(obj, prog):
+    """Player-Link einer Ausstrahlung.
+
+    Ältere Ausgaben zeigt der Studio-Player nicht mehr („Ausgabe nicht verfügbar“). Dann läuft die Sendung
+    über ihre Programm-ID – samt Werbung. Gibt es auch das Programm nicht mehr, bleibt der Link leer und
+    die Seite spielt das Original-Video ab.
+    """
+    url = rsl_api.fix_embed(obj.embed_url)
+    if obj.kind != ArchivedBroadcast.KIND_SENDUNG or not obj.aired_at:
+        return url
+    if obj.aired_at > timezone.now() - timedelta(days=EDITION_PLAYER_DAYS):
+        return url
+    return prog.get("player_url", "")
+
+
 def as_item(obj, programs=None):
     """Archiv-Eintrag im selben Format wie broadcast_api.get_library()."""
     if programs is None:
@@ -153,7 +171,7 @@ def as_item(obj, programs=None):
         "aired_at": obj.aired_at,
         "ended_at": obj.ended_at,
         "is_running": obj.is_running,
-        "embed_url": rsl_api.fix_embed(obj.embed_url),
+        "embed_url": _player_url(obj, prog),
         "studio_id": obj.studio_id,
     }
 
@@ -162,6 +180,13 @@ def sendungen():
     # Nur bereits begonnene Ausstrahlungen (get_library liefert ohnehin nur beendete)
     return ArchivedBroadcast.objects.filter(kind=ArchivedBroadcast.KIND_SENDUNG, is_active=True,
                                             aired_at__lte=timezone.now())
+
+
+def first_aired(program_id):
+    """Erste gespeicherte Ausstrahlung eines Programms (Datum für Suchmaschinen) oder None."""
+    if not program_id or not available():
+        return None
+    return sendungen().filter(program_id=program_id).order_by("aired_at").values_list("aired_at", flat=True).first()
 
 
 def live_streams():

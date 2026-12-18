@@ -26,7 +26,7 @@ class ComingSoonMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
-        if active(request.META.get("HTTP_HOST")) and not request.path.startswith("/static/"):
+        if active(request.META.get("HTTP_HOST")) and not request.path.startswith(("/static/", "/robots.txt")):
             response = render(request, "coming_soon/index.html", {"launch": LAUNCH})
             response["Cache-Control"] = "no-store"
             return response

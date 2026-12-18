@@ -19,8 +19,9 @@ from .models import (
     ViewerSession, ChatMessage,
     Advertisement, AdBreak
 )
-from rsl_tv import broadcast_api as rsl_api
+from rsl_tv import broadcast_api as rsl_api, seo
 from . import archive
+from .templatetags.mediathek_tags import embed_src, is_direct_video
 from django.core.paginator import Paginator
 
 
@@ -78,6 +79,48 @@ def _mediathek_context(**extra):
     return ctx
 
 
+def _video_seo(video):
+    path = reverse('mediathek:video_player', args=[video.slug])
+    image = video.get_thumbnail()
+    direct = is_direct_video(video.source_url)
+    description = video.description or f"{video.title} kostenlos in der RSL Mediathek ansehen."
+    return seo.page(
+        f"{video.title} – RSL Mediathek", description, image=image, type='video.other',
+        ld=[seo.video_ld(video.title, description, image, path, uploaded=video.published_at, seconds=video.duration,
+                         embed=embed_src(video.source_url), file=video.source_url if direct else "")],
+        crumbs=[("Videos", reverse('mediathek:video_list')), (video.title, path)])
+
+
+def _series_seo(series, seasons):
+    path = reverse('mediathek:series_detail', args=[series.slug])
+    episodes = [(e.title, reverse('mediathek:episode_player', args=[series.slug, s.season_number, e.episode_number]), e.episode_number)
+                for s in seasons for e in s.episodes.all() if e.is_active]
+    return seo.page(
+        f"{series.title} – alle Folgen – RSL Mediathek", series.description or f"Alle Folgen von {series.title} kostenlos ansehen.",
+        image=series.poster, type='video.tv_show',
+        ld=[seo.series_ld(series.title, series.description, series.poster, path, episodes=len(episodes),
+                          seasons=len(seasons), year=series.year, items=episodes)],
+        crumbs=[("Serien", reverse('mediathek:series_list')), (series.title, path)])
+
+
+def _episode_seo(series, season, episode, path):
+    series_url = reverse('mediathek:series_detail', args=[series.slug])
+    description = episode.description or (
+        f"{series.title}, Staffel {season.season_number}, Folge {episode.episode_number}: {episode.title} kostenlos ansehen.")
+    return seo.page(
+        f"{episode.title} – {series.title} – RSL Mediathek", description, image=episode.thumbnail, type='video.episode',
+        ld=[seo.episode_ld(episode.title, episode.description, episode.thumbnail, path, number=episode.episode_number,
+                           season=season.season_number, series=series.title, series_url=series_url)],
+        crumbs=[("Serien", reverse('mediathek:series_list')), (series.title, series_url), (episode.title, path)])
+
+
+def _library_seo(reihe_name, number):
+    title = f"{reihe_name} – verpasste Sendungen" if reihe_name else "Sendung verpasst? Alle RSL-Sendungen zum Nachschauen"
+    description = (f"Alle gelaufenen Sendungen aus der Reihe {reihe_name}" if reihe_name else "Alles, was bei RSL TV gelaufen ist,")
+    return seo.page(title + (f" – Seite {number}" if number > 1 else "") + " – RSL Mediathek",
+                    description + " kostenlos in der Mediathek nachschauen.")
+
+
 # ============= ÖFFENTLICHE SEITEN =============
 
 def home(request):
@@ -111,6 +154,8 @@ def home(request):
         videos=Video.objects.filter(is_active=True).order_by('-published_at')[:12],
         categories=Category.objects.filter(is_active=True),
         api_categories=rsl_api.get_categories(),
+        **seo.page("RSL Mediathek – Sendungen, Serien und Nachrichten kostenlos",
+                   "Verpasste Sendungen, ganze Serien, Nachrichten und Live-Streams von RSL TV jederzeit ansehen – kostenlos und ohne Anmeldung."),
     )
     return render(request, 'mediathek/home.html', context)
 
@@ -126,6 +171,8 @@ def video_list(request):
         videos=videos,
         categories=Category.objects.filter(is_active=True),
         current_category=category,
+        **seo.page("Videos – RSL Mediathek", "Alle Videos der RSL Mediathek kostenlos ansehen.", path=reverse('mediathek:video_list'),
+                   noindex=not videos.exists()),
     )
     return render(request, 'mediathek/video_list.html', context)
 
@@ -141,14 +188,19 @@ def video_player(request, slug):
         page_title=video.title,
         video=video,
         related=related.order_by('-published_at')[:8],
+        **_video_seo(video),
     )
     return render(request, 'mediathek/video_player.html', context)
 
 
 def series_list(request):
+    cards = _series_cards(_local_series(), _tv_series(), rsl_api.get_api_series())
     context = _mediathek_context(
         page_title='Serien',
-        series_cards=_series_cards(_local_series(), _tv_series(), rsl_api.get_api_series()),
+        series_cards=cards,
+        **seo.page("Serien kostenlos online sehen – RSL Mediathek",
+                   "Alle Serien bei RSL TV mit sämtlichen Folgen – kostenlos und ohne Anmeldung in der Mediathek.",
+                   ld=[seo.list_ld("Serien bei RSL TV", [(c['title'], c['href']) for c in cards])]),
     )
     return render(request, 'mediathek/series_list.html', context)
 
@@ -165,6 +217,7 @@ def series_detail(request, slug):
         series=series,
         seasons=seasons,
         first_episode=first_episode,
+        **_series_seo(series, seasons),
     )
     return render(request, 'mediathek/series_detail.html', context)
 
@@ -180,6 +233,10 @@ def season_detail(request, series_slug, season_number):
         season=season,
         seasons=series.seasons.filter(is_active=True).order_by('season_number'),
         episodes=episodes,
+        **seo.page(f"{series.title}, Staffel {season_number} – RSL Mediathek",
+                   f"Alle Folgen der Staffel {season_number} von {series.title} kostenlos ansehen.", image=series.poster,
+                   crumbs=[("Serien", reverse('mediathek:series_list')), (series.title, reverse('mediathek:series_detail', args=[series.slug])),
+                           (f"Staffel {season_number}", request.path)]),
     )
     return render(request, 'mediathek/season_detail.html', context)
 
@@ -203,6 +260,7 @@ def episode_player(request, series_slug, season_number, episode_number):
         prev_episode=all_eps[idx - 1] if idx > 0 else None,
         next_episode=all_eps[idx + 1] if idx + 1 < len(all_eps) else None,
         season_episodes=[e for e in all_eps if e.season_id == season.pk],
+        **_episode_seo(series, season, episode, request.path),
     )
     return render(request, 'mediathek/episode_player.html', context)
 
@@ -213,7 +271,16 @@ def api_series_detail(request, slug):
     series = rsl_api.get_api_series_by_slug(slug)
     if not series:
         raise Http404("Serie nicht gefunden")
-    context = _mediathek_context(page_title=series['title'], series=series)
+    episodes = [(e['short_title'], reverse('mediathek:program_player', args=[e['id']]), e['episode_number']) for e in series['episodes']]
+    context = _mediathek_context(
+        page_title=series['title'], series=series,
+        **seo.page(f"{series['title']} – alle Folgen – RSL Mediathek",
+                   series['description'] or f"{series['title']}: {_plural(series['count'], 'Folge', 'Folgen')} kostenlos in der RSL Mediathek ansehen.",
+                   image=series['thumbnail'], type='video.tv_show',
+                   ld=[seo.series_ld(series['title'], series['description'], series['thumbnail'], request.path,
+                                     episodes=series['count'], seasons=len(series['seasons']), items=episodes)],
+                   crumbs=[("Serien", reverse('mediathek:series_list')), (series['title'], request.path)]),
+    )
     return render(request, 'mediathek/api_series_detail.html', context)
 
 
@@ -248,6 +315,7 @@ def program_player(request, program_id):
         prev_episode=prev_ep,
         next_episode=next_ep,
         more=more,
+        **seo.program_page(program, series, archive.first_aired(program['id'])),
     )
     return render(request, 'mediathek/program_player.html', context)
 
@@ -270,6 +338,7 @@ def library_list(request):
         total=qs.count(),
         reihen=[{'slug': slugify(r), 'name': r} for r in reihen],
         current_reihe=reihe,
+        **_library_seo(reihe_name, page.number),
     )
     return render(request, 'mediathek/library_list.html', context)
 
@@ -287,6 +356,7 @@ def _library_list_from_api(request):
         total=len(items),
         reihen=[{'slug': slugify(r), 'name': r} for r in reihen],
         current_reihe=reihe,
+        **_library_seo(next((r for r in reihen if slugify(r) == reihe), None), 1),
     )
     return render(request, 'mediathek/library_list.html', context)
 
@@ -304,12 +374,16 @@ def library_player(request, item_id):
         more = archive.as_items(archive.sendungen().exclude(api_id=item_id)[:12])
     else:
         more = [i for i in rsl_api.get_library() if i['id'] != item_id][:12]
-    context = _mediathek_context(page_title=item['title'], item=item, more=more)
+    context = _mediathek_context(page_title=item['title'], item=item, more=more, **seo.library_page(item))
     return render(request, 'mediathek/library_player.html', context)
 
 
 def news_list(request):
-    context = _mediathek_context(page_title='Nachrichten', news=rsl_api.get_news(), page='news')
+    context = _mediathek_context(
+        page_title='Nachrichten', news=rsl_api.get_news(), page='news',
+        **seo.page("RSL Nachrichten – alle aktuellen Ausgaben",
+                   "Die RSL Nachrichten zum Ansehen und Nachlesen: alle Ausgaben der letzten 14 Tage mit Themen und Quellen."),
+    )
     return render(request, 'mediathek/news_list.html', context)
 
 
@@ -319,7 +393,7 @@ def edition_detail(request, edition_id):
     if not edition:
         raise Http404("Ausgabe nicht gefunden")
     more = [n for n in rsl_api.get_news() if n['id'] != edition_id][:8]
-    context = _mediathek_context(page_title=edition['title'], edition=edition, more=more, page='news')
+    context = _mediathek_context(page_title=edition['title'], edition=edition, more=more, page='news', **seo.edition_page(edition))
     return render(request, 'mediathek/edition_detail.html', context)
 
 
@@ -332,6 +406,7 @@ def studio_player(request, studio_id):
         page_title=studio['name'],
         studio=studio,
         other_studios=[s for s in rsl_api.get_studios() if s['id'] != studio_id],
+        **seo.page(f"{studio['scheduled_title'] or studio['name']} – live bei RSL TV", studio['description']),
     )
     return render(request, 'mediathek/studio_player.html', context)
 
@@ -349,6 +424,9 @@ def api_category(request, slug):
         category=cat,
         series_cards=_series_cards([], [], series),
         programs=[p for p in programs if p['series_slug'] not in series_slugs],
+        **seo.page(f"{cat['name']} – Sendungen und Serien – RSL Mediathek",
+                   f"{cat['name']} bei RSL TV: Sendungen und Serien der Rubrik kostenlos in der Mediathek ansehen.",
+                   crumbs=[(cat['name'], request.path)]),
     )
     return render(request, 'mediathek/api_category.html', context)
 
@@ -370,6 +448,8 @@ def live_overview(request):
         recordings=archive.as_items(archive.live_streams()[:12]) if archive.available() else [],
         recordings_total=archive.live_streams().count() if archive.available() else 0,
         past_streams=_past_local_streams()[:12],
+        **seo.page("Live-Streams – RSL Mediathek",
+                   "Aktuelle und kommende Live-Streams von RSL TV: Sender und Studios live im Browser, kostenlos."),
     )
     return render(request, 'mediathek/live_overview.html', context)
 
@@ -420,7 +500,9 @@ def schedule(request):
             if sh['is_now'] and sh['end']:
                 total = (sh['end'] - sh['start']).total_seconds() or 1
                 sh['progress'] = int(min(100, max(0, (now - sh['start']).total_seconds() / total * 100)))
-    context = _mediathek_context(page_title='Programm', days=days, current_day=current_day, today=today)
+    # Gleicher Inhalt wie /programm/ – dort liegt die maßgebliche Seite.
+    context = _mediathek_context(page_title='Programm', days=days, current_day=current_day, today=today,
+                                 **seo.page(*seo.PAGES['/programm/'], path='/programm/', ld=[seo.schedule_ld(current_day)]))
     return render(request, 'mediathek/schedule.html', context)
 
 
@@ -461,27 +543,32 @@ def live_player(request, slug):
         stream=stream,
         viewer_session=session_id,
         player=_live_player_source(stream, request),
+        **seo.page(f"{stream.title} – Live-Stream – RSL TV", stream.description, image=stream.thumbnail),
     )
     return render(request, 'mediathek/live_player.html', context)
 
 
 def playlist_list(request):
     playlists = Playlist.objects.filter(is_active=True).annotate(items_count=Count('items'))
-    context = _mediathek_context(page_title='Playlists', playlists=playlists)
+    context = _mediathek_context(page_title='Playlists', playlists=playlists,
+                                 **seo.page("Playlists – RSL Mediathek", "Thematisch zusammengestellte Videos aus der RSL Mediathek."))
     return render(request, 'mediathek/playlist_list.html', context)
 
 
 def playlist_detail(request, slug):
     playlist = get_object_or_404(Playlist, slug=slug, is_active=True)
     items = playlist.items.select_related('video').filter(video__is_active=True).order_by('order')
-    context = _mediathek_context(page_title=playlist.title, playlist=playlist, items=items)
+    context = _mediathek_context(page_title=playlist.title, playlist=playlist, items=items,
+                                 **seo.page(f"{playlist.title} – Playlist – RSL Mediathek", playlist.description, noindex=not items.exists()))
     return render(request, 'mediathek/playlist_detail.html', context)
 
 
 def category_detail(request, slug):
     category = get_object_or_404(Category, slug=slug, is_active=True)
     videos = Video.objects.filter(category=category, is_active=True).order_by('-published_at')
-    context = _mediathek_context(page_title=category.name, category=category, videos=videos)
+    context = _mediathek_context(page_title=category.name, category=category, videos=videos,
+                                 **seo.page(f"{category.name} – Videos – RSL Mediathek", f"Videos der Rubrik {category.name} kostenlos in der RSL Mediathek ansehen.",
+                                            noindex=not videos.exists()))
     return render(request, 'mediathek/category_detail.html', context)
 
 

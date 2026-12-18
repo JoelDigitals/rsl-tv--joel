@@ -1,4 +1,5 @@
 from django.urls import path
+from rsl_tv import web_ads
 from . import views
 
 app_name = 'mediathek'
@@ -26,6 +27,8 @@ urlpatterns = [
     path('kategorie/<slug:slug>/', views.category_detail, name='category_detail'),
     path('rubrik/<slug:slug>/', views.api_category, name='api_category'),
     path('suche/', views.search, name='search'),
+    # Werbespots für Player ohne Studio-Werbung (static/tv/js/mediathek-ads.js)
+    path('api/werbespots/', web_ads.spots_view, name='web_ads'),
 
     # INHALTE AUS DER RSL BROADCAST-API
     path('reihe/<slug:slug>/', views.api_series_detail, name='api_series_detail'),

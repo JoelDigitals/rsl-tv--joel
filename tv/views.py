@@ -146,8 +146,11 @@ def program(request):
                 total = (sh['end'] - sh['start']).total_seconds() or 1
                 sh['progress'] = int(min(100, max(0, (now - sh['start']).total_seconds() / total * 100)))
 
+    from rsl_tv import seo
+    title, description = seo.PAGES['/programm/']
     return render(request, 'tv/program.html', {
         'days': days, 'current_day': current_day, 'today': today, 'page': 'program',
+        **seo.page(title, description, ld=[seo.schedule_ld(current_day)]),
     })
 
 
@@ -227,7 +230,8 @@ def werbung_success(request):
 
 
 def ueber_uns(request):
-    return render(request, 'tv/ueber_uns.html', {'page': 'ueber'})
+    from rsl_tv import seo
+    return render(request, 'tv/ueber_uns.html', {'page': 'ueber', 'faq': seo.FAQ_RSL})
 
 
 def kontakt(request):
@@ -3353,6 +3357,29 @@ def run_ffmpeg_setup(request):
 # SERIEN-SYSTEM VIEWS
 # ══════════════════════════════════════════════════════════════════════════════
 
+def _series_seo(series, seasons):
+    from rsl_tv import seo
+    path = reverse('series_detail', args=[series.slug])
+    episodes = [(ep.title, reverse('episode_player', args=[series.slug, s.season_number, ep.episode_number]), ep.episode_number)
+                for s in seasons for ep in s.episodes.all() if ep.is_active]
+    image = series.poster_url or series.banner_url
+    return seo.page(f"{series.title} – Serie bei RSL TV", series.description or f"Alle Folgen von {series.title} kostenlos bei RSL TV ansehen.",
+                    image=image, type='video.tv_show',
+                    ld=[seo.series_ld(series.title, series.description, image, path, episodes=len(episodes),
+                                      seasons=len(seasons), year=series.year, items=episodes)])
+
+
+def _episode_seo(series, season, episode):
+    from rsl_tv import seo
+    path = reverse('episode_player', args=[series.slug, season.season_number, episode.episode_number])
+    series_url = reverse('series_detail', args=[series.slug])
+    description = episode.description or f"{series.title}, Staffel {season.season_number}, Folge {episode.episode_number} kostenlos bei RSL TV ansehen."
+    return seo.page(f"{episode.title} – {series.title} – RSL TV", description, image=episode.thumbnail_url, type='video.episode',
+                    ld=[seo.episode_ld(episode.title, episode.description, episode.thumbnail_url, path, number=episode.episode_number,
+                                       season=season.season_number, series=series.title, series_url=series_url),
+                        seo.video_ld(episode.title, description, episode.thumbnail_url, path, uploaded=episode.created_at)])
+
+
 def series_list(request):
     """Zeigt alle aktiven Serien"""
     series = Series.objects.filter(is_active=True).order_by('-created_at')
@@ -3400,7 +3427,8 @@ def series_detail(request, slug):
         'total_episodes': total_episodes,
         'total_duration': total_duration,
         'latest_episode': latest_episode,
-        'page': 'series'
+        'page': 'series',
+        **_series_seo(series, seasons),
     })
 
 
@@ -3457,7 +3485,8 @@ def episode_player(request, series_slug, season_number, episode_number):
         'next_episode': next_episode,
         'prev_episode': prev_episode,
         'other_episodes': other_episodes,
-        'page': 'series'
+        'page': 'series',
+        **_episode_seo(series, season, episode),
     })
 
 

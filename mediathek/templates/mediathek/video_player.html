@@ -7,7 +7,7 @@
         <nav class="breadcrumbs" aria-label="Brotkrumen"><a href="{% url 'mediathek:home' %}">Mediathek</a><span>/</span><a href="{% url 'mediathek:video_list' %}">Videos</a>{% if video.category %}<span>/</span><a href="{% url 'mediathek:category_detail' video.category.slug %}">{{ video.category.name }}</a>{% endif %}</nav>
         <div class="layout-side">
             <div>
-                <div class="player">
+                <div class="player" data-werbung="{% url 'mediathek:web_ads' %}" data-poster="{{ video.get_thumbnail }}">
                     {% if video.source_url|embed_src %}
                     <iframe src="{{ video.source_url|embed_src }}" title="{{ video.title }}" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen></iframe>
                     {% elif video.source_url %}

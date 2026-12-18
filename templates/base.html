@@ -3,9 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}RSL – Dein Sender. Deine Welt.{% endblock %}</title>
-    <meta name="description" content="{% block meta_description %}RSL – Der Fernsehsender von Joel Digitals. 24/7 Programm, Live-Streams, Nachrichten und Mediathek.{% endblock %}">
-    <meta name="theme-color" content="#0a1220">
+    <title>{% block title %}{{ seo_title|default:'RSL – Dein Sender. Deine Welt.' }}{% endblock %}</title>
+    <meta name="description" content="{% block meta_description %}{{ seo_description }}{% endblock %}">
+{% include "seo/head.html" %}    <meta name="theme-color" content="#0a1220">
     <link rel="icon" href="{% static 'tv/img/logo-nobg.png' %}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

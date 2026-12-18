@@ -25,8 +25,14 @@ ALLOWED_HOSTS = [
 # Öffentliche Basis-URL der Website (gammautz für Links in E-Mails, APIs etc.)
 SITE_URL = os.environ.get('SITE_URL', 'https://tv.85-215-240-180.sslip.io')
 
+# Maßgebliche Adresse für Suchmaschinen, Sitemap und geteilte Links (rsl_tv/seo.py)
+CANONICAL_URL = os.environ.get('CANONICAL_URL', 'https://rsl-tv.de')
+
 # Für HTTPS hinter Reverse-Proxy (sslip.io Domain auf eigenem Server)
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+# YouTube verlangt beim Einbetten die Domain als Referrer (sonst „Fehler 153“); Djangos Standard same-origin
+# unterdrückt sie. Nach außen geht nur die Domain, nie die volle Adresse.
+SECURE_REFERRER_POLICY = 'strict-origin-when-cross-origin'
 CSRF_TRUSTED_ORIGINS = [SITE_URL, 'https://rsl-tv.de', 'https://www.rsl-tv.de']
 
 INSTALLED_APPS = [
@@ -73,6 +79,7 @@ TEMPLATES = [
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
                 'tv.context_processors.rsl_context',
+                'rsl_tv.seo.context',
             ],
         },
     },

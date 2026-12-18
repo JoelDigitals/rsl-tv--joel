@@ -7,7 +7,7 @@
         <nav class="breadcrumbs" aria-label="Brotkrumen"><a href="{% url 'mediathek:series_list' %}">Serien</a><span>/</span><a href="{% url 'mediathek:series_detail' series.slug %}">{{ series.title }}</a><span>/</span><a href="{% url 'mediathek:season_detail' series.slug season.season_number %}">Staffel {{ season.season_number }}</a></nav>
         <div class="layout-side">
             <div>
-                <div class="player">
+                <div class="player" data-werbung="{% url 'mediathek:web_ads' %}" data-poster="{{ episode.get_thumbnail }}">
                     {% if episode.source_url|embed_src %}
                     <iframe src="{{ episode.source_url|embed_src }}" title="{{ episode.title }}" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen></iframe>
                     {% elif episode.source_url|is_direct_video %}

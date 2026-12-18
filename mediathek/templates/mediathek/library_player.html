@@ -1,4 +1,5 @@
 {% extends "mediathek/base.html" %}
+{% load mediathek_tags %}
 
 {% block mediathek_content %}
 <section class="section">
@@ -8,11 +9,13 @@
         </nav>
         <div class="layout-side">
             <div>
-                <div class="player">
+                <div class="player"{% if not item.embed_url %} data-werbung="{% url 'mediathek:web_ads' %}" data-poster="{{ item.thumbnail }}"{% endif %}>
                     {% if item.embed_url %}
                     <iframe src="{{ item.embed_url }}" title="{{ item.title }}" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen></iframe>
                     {% elif item.program.youtube_id %}
                     <iframe src="https://www.youtube-nocookie.com/embed/{{ item.program.youtube_id }}?rel=0" title="{{ item.title }}" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen></iframe>
+                    {% elif item.program.video_url|is_direct_video %}
+                    <video src="{{ item.program.video_url }}" controls playsinline poster="{{ item.thumbnail }}"></video>
                     {% else %}
                     <div class="player-empty"><i class="bi bi-camera-video-off"></i><p class="mb-0">Diese Ausgabe ist nicht mehr verfügbar.</p></div>
                     {% endif %}

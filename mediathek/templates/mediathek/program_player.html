@@ -10,7 +10,7 @@
         </nav>
         <div class="layout-side">
             <div>
-                <div class="player">
+                <div class="player"{% if not program.player_url %} data-werbung="{% url 'mediathek:web_ads' %}" data-poster="{{ program.thumbnail }}"{% endif %}>
                     {% if program.player_url %}
                     <iframe src="{{ program.player_url }}" title="{{ program.title }}"
                             allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen></iframe>

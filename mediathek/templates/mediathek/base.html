@@ -3,9 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}{{ page_title }} – RSL Mediathek{% endblock %}</title>
-    <meta name="description" content="{% block meta_description %}RSL Mediathek – Serien, Sendungen zum Nachschauen, Nachrichten und Live-Streams. Kostenlos und jederzeit.{% endblock %}">
-    <meta name="theme-color" content="#0a1220">
+    <title>{% block title %}{% if seo_title %}{{ seo_title }}{% else %}{{ page_title }} – RSL Mediathek{% endif %}{% endblock %}</title>
+    <meta name="description" content="{% block meta_description %}{{ seo_description }}{% endblock %}">
+{% include "seo/head.html" %}    <meta name="theme-color" content="#0a1220">
     <link rel="icon" href="{% static 'tv/img/logo-nobg.png' %}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -153,6 +153,14 @@
     .player iframe, .player video { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
     .player-empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .75rem; color: var(--text-2); text-align: center; padding: 1.5rem; background: linear-gradient(135deg, #06101e, #0f2238); }
     .player-empty i { font-size: 3rem; color: var(--accent); }
+    .ad-layer { position: absolute; inset: 0; z-index: 8; background: #000; }
+    .ad-layer video { object-fit: contain; }
+    .ad-layer .ad-label, .ad-layer .ad-ai { position: absolute; top: 4%; padding: .25rem .75rem; border-radius: 999px; background: rgba(0,0,0,.72); color: #fff; font-size: .85rem; font-weight: 600; pointer-events: none; }
+    .ad-layer .ad-label { left: 3%; }
+    .ad-layer .ad-ai { right: 3%; }
+    .ad-start { position: absolute; inset: 0; z-index: 7; width: 100%; border: 0; background: #06101e center / cover no-repeat; color: #fff; cursor: pointer; }
+    .ad-start i { display: inline-flex; align-items: center; justify-content: center; width: 84px; height: 84px; border-radius: 50%; background: var(--brand); font-size: 2.8rem; box-shadow: 0 6px 24px rgba(0,0,0,.5); }
+    .ad-start:hover i { background: var(--brand-hover); }
 
     /* ── PANELS / LISTEN ────────────────────────────────────── */
     .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
@@ -301,6 +309,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
 {% block extra_js %}{% endblock %}
+<script src="{% static 'tv/js/mediathek-ads.js' %}"></script>
 <script src="{% static 'tv/js/tv-mode.js' %}"></script>
 <script src="{% static 'tv/js/auto-refresh.js' %}" defer></script>
 </body>
